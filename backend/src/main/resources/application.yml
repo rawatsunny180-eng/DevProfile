@@ -1,0 +1,16 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: devprofile
+  # ${NAME:default} reads an environment variable, or uses the default after ":".
+  # Defaults match .env.example so `mvn spring-boot:run` works against the local Docker DB.
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/devprofile}
+    username: ${DB_USER:devprofile}
+    password: ${DB_PASSWORD:devprofile}
+  jpa:
+    hibernate:
+      ddl-auto: update # creates/updates tables from entities (fine for local dev)
+    open-in-view: false
