@@ -1,0 +1,15 @@
+services:
+  db:
+    image: postgres:16
+    # Values come from the .env file next to this file.
+    environment:
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    ports:
+      - "5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data # keeps data when the container is removed
+
+volumes:
+  db-data:
