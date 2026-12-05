@@ -23,7 +23,8 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     setUnauthorizedHandler(() => setUser(null))
     if (!getToken()) return
-    api('/me')
+    // Startup check of a saved token: a 401 here just means "not signed in", so stay quiet.
+    api('/me', { quiet401: true })
       .then(setUser)
       .catch(() => signOut())
       .finally(() => setLoading(false))

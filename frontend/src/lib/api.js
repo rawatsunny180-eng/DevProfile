@@ -11,7 +11,8 @@ export function setUnauthorizedHandler(fn) {
   onUnauthorized = fn
 }
 
-export async function api(path, { method = 'GET', body, headers = {} } = {}) {
+// quiet401: a 401 just means "not signed in" (used for the startup /me check), so no "sign in again" message.
+export async function api(path, { method = 'GET', body, headers = {}, quiet401 = false } = {}) {
   const token = getToken()
   const isForm = body instanceof FormData // file uploads: let the browser set Content-Type
   const res = await fetch(`/api${path}`, {
@@ -25,9 +26,14 @@ export async function api(path, { method = 'GET', body, headers = {} } = {}) {
   })
 
   if (res.status === 401) {
-    clearToken()
-    onUnauthorized()
-    throw new Error('Please sign in again.')
+    if (token) clearToken() // the saved token is expired or invalid: drop it
+    // "Session expired" only applies when a signed-in user's token stopped working.
+    const expired = !!token && !quiet401
+    if (expired) onUnauthorized()
+    const data = expired ? {} : await res.json().catch(() => ({}))
+    const err = new Error(expired ? 'Please sign in again.' : data.message || 'Not signed in')
+    err.status = 401
+    throw err
   }
   if (!res.ok) {
     // Spring puts a short reason in "message" or "error"; fall back to the status text.
