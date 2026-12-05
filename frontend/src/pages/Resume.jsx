@@ -141,6 +141,8 @@ export default function Resume() {
   }
 
   const errors = Object.entries(data?.errors || {})
+  // Nothing came back at all (no inputs, or every platform failed): explain instead of showing an empty page silently.
+  const isEmpty = data && Object.keys(data.platforms || {}).length === 0 && (data.items || []).length === 0
 
   return (
     <section className="space-y-6 py-10 sm:py-14">
@@ -180,6 +182,14 @@ export default function Resume() {
                   <span><span className="font-medium">{PLATFORM_NAMES[id] || id}:</span> {msg}. Left out of this resume.</span>
                 </div>
               ))}
+            </div>
+          )}
+
+          {!loading && !error && isEmpty && (
+            <div role="status" className="animate-enter flex flex-wrap items-center gap-3 rounded-control border border-border bg-surface-2 px-4 py-3 text-sm">
+              <span className="text-accent-2"><Icon d={ICONS.file} className="h-4 w-4" /></span>
+              <span className="min-w-0 flex-1">Your resume is empty for now. Add a username or your LinkedIn PDF to fill it in.</span>
+              <Link to="/" className="font-medium text-accent-2 hover:underline focus-visible:outline-2 focus-visible:outline-accent">Add details</Link>
             </div>
           )}
 
@@ -494,6 +504,33 @@ function Entry({ item }) {
   )
 }
 
+// Counts the first number in a value up from 0 once, e.g. "120 days" or "1500 (max 1600)".
+// Text without a number (like a rank) is shown as is. Skipped for people who prefer less motion.
+function CountUp({ value, duration = 900 }) {
+  const text = String(value)
+  const match = text.match(/^\d+/) // only a number at the start; the rest of the text stays as is
+  const target = match ? Number(match[0]) : 0
+  const [n, setN] = useState(() =>
+    match && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : target,
+  )
+
+  useEffect(() => {
+    if (n === target) return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return setN(target)
+    let frame
+    const start = performance.now()
+    const tick = (now) => {
+      const t = Math.min(1, (now - start) / duration)
+      setN(Math.round(target * (1 - (1 - t) ** 3))) // ease-out: fast at first, slows near the end
+      if (t < 1) frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame) // stop if the block disappears mid-count
+  }, [target, duration]) // "n" is left out on purpose: re-running on every frame would restart the count
+
+  return match ? `${n}${text.slice(match[0].length)}` : text
+}
+
 function StatBlock({ st, dark }) {
   const mute = dark ? 'text-[#8d95aa]' : 'text-[#5a6072]'
   return (
@@ -502,7 +539,7 @@ function StatBlock({ st, dark }) {
       {st.rows.map(([label, value]) => (
         <p key={label} className="flex justify-between text-[0.92em]">
           <span className={mute}>{label}</span>
-          <span className="font-mono tabular-nums">{value}</span>
+          <span className="font-mono tabular-nums"><CountUp value={value} /></span>
         </p>
       ))}
     </div>

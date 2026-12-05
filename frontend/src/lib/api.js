@@ -11,19 +11,35 @@ export function setUnauthorizedHandler(fn) {
   onUnauthorized = fn
 }
 
+// Turns an error response into a sentence a person can act on.
+// Server crashes (5xx) never show their technical text; 4xx keeps the backend's own reason when it sends one.
+function friendlyMessage(status, data) {
+  if (status === 413) return 'That file is too large. Please choose a smaller one.'
+  if (status === 429) return 'Too many requests. Please wait a moment and try again.'
+  if (status >= 500) return 'Something went wrong on our side. Please try again in a moment.'
+  if (status === 404 && !data.message) return 'Not found. It may have been deleted.'
+  return data.message || 'Something went wrong. Please try again.'
+}
+
 // quiet401: a 401 just means "not signed in" (used for the startup /me check), so no "sign in again" message.
 export async function api(path, { method = 'GET', body, headers = {}, quiet401 = false } = {}) {
   const token = getToken()
   const isForm = body instanceof FormData // file uploads: let the browser set Content-Type
-  const res = await fetch(`/api${path}`, {
-    method,
-    headers: {
-      ...(body && !isForm ? { 'Content-Type': 'application/json' } : {}),
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...headers,
-    },
-    body: body && !isForm ? JSON.stringify(body) : body,
-  })
+  let res
+  try {
+    res = await fetch(`/api${path}`, {
+      method,
+      headers: {
+        ...(body && !isForm ? { 'Content-Type': 'application/json' } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...headers,
+      },
+      body: body && !isForm ? JSON.stringify(body) : body,
+    })
+  } catch {
+    // fetch only throws when there is no response at all (offline, backend down).
+    throw new Error("Can't reach the server. Check your connection and try again.")
+  }
 
   if (res.status === 401) {
     if (token) clearToken() // the saved token is expired or invalid: drop it
@@ -38,7 +54,7 @@ export async function api(path, { method = 'GET', body, headers = {}, quiet401 =
   if (!res.ok) {
     // Spring puts a short reason in "message" or "error"; fall back to the status text.
     const data = await res.json().catch(() => ({}))
-    throw new Error(data.message || data.error || res.statusText || 'Request failed')
+    throw new Error(friendlyMessage(res.status, data))
   }
   if (res.status === 204) return null
   const type = res.headers.get('Content-Type') || ''

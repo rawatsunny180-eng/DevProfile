@@ -433,8 +433,9 @@ function SkillsSection({ items, onAdd, onUpdate, onDelete, onMove }) {
   return (
     <Card className="animate-enter" style={{ animationDelay: '240ms' }}>
       <h2 className="text-lg font-semibold">Skills</h2>
-      <form onSubmit={submit} className="mt-4 flex items-end gap-2">
-        <Input label={editingItem ? `Edit "${editingItem.title}"` : 'Add a skill'} className="flex-1" value={text} onChange={(e) => setText(e.target.value)} maxLength={255} placeholder="Spring Boot" />
+      {/* flex-wrap: on phones the buttons drop below the input instead of squeezing it */}
+      <form onSubmit={submit} className="mt-4 flex flex-wrap items-end gap-2">
+        <Input label={editingItem ? `Edit "${editingItem.title}"` : 'Add a skill'} className="min-w-[12rem] flex-1" value={text} onChange={(e) => setText(e.target.value)} maxLength={255} placeholder="Spring Boot" />
         <Button type="submit" disabled={busy || !text.trim()}>{editingItem ? 'Update' : 'Add'}</Button>
         {editingItem && <Button variant="ghost" onClick={() => { setEditingItem(null); setText('') }}>Cancel</Button>}
       </form>

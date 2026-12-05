@@ -19,7 +19,8 @@ export default function TopBar() {
       <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-3 px-4 sm:px-6">
         <Link to="/" className="flex shrink-0 items-center gap-2 rounded-control focus-visible:outline-2 focus-visible:outline-accent">
           <span className="grid h-8 w-8 place-items-center rounded-control bg-brand font-mono text-sm font-bold text-white">{'</>'}</span>
-          <span className="text-lg font-bold tracking-tight">Dev<span className="text-brand">Profile</span></span>
+          {/* Below 400px only the logo shows, so Google's wide button still fits next to it */}
+          <span className="hidden text-lg font-bold tracking-tight min-[400px]:inline">Dev<span className="text-brand">Profile</span></span>
         </Link>
         {loading ? null : user ? (
           <div className="flex min-w-0 items-center gap-2">
