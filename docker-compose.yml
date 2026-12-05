@@ -1,7 +1,9 @@
+# Local dev:  docker compose up db   (then run the backend and frontend yourself)
+# Full app:   docker compose up --build   -> http://localhost:8081
+# ${NAME} values come from the .env file next to this file.
 services:
   db:
     image: postgres:16
-    # Values come from the .env file next to this file.
     environment:
       POSTGRES_DB: ${DB_NAME}
       POSTGRES_USER: ${DB_USER}
@@ -10,6 +12,49 @@ services:
       - "5432:5432"
     volumes:
       - db-data:/var/lib/postgresql/data # keeps data when the container is removed
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"] # $$ = literal $ for the container shell
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    # Secrets are given at run time here, never copied into the image.
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/devprofile # "db" is the service name above, not localhost
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRY_HOURS: ${JWT_EXPIRY_HOURS:-168}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+    depends_on:
+      db:
+        condition: service_healthy # wait until Postgres accepts connections
+    # No "ports": only nginx talks to it, so 8080 stays free for `mvn spring-boot:run`.
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID} # public id, baked into the JS at build time
+    ports:
+      - "8081:80" # host port 8081 (port 80 is taken on this machine) -> nginx port 80
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
 volumes:
   db-data:
