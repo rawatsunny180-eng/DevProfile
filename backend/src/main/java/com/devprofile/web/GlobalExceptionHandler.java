@@ -14,6 +14,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.server.ResponseStatusException;
 
 // Catches exceptions thrown by any controller and turns them into the same JSON shape (ApiError).
@@ -46,6 +47,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<ApiError> status(ResponseStatusException e) {
         return build(e.getStatusCode(), e.getReason(), Map.of());
+    }
+
+    // Upload bigger than spring.servlet.multipart.max-file-size (5 MB). Thrown before the controller runs.
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ApiError> tooLarge(MaxUploadSizeExceededException e) {
+        return build(HttpStatus.PAYLOAD_TOO_LARGE, "File is larger than 5 MB", Map.of());
     }
 
     // Anything else. Spring's own errors (unknown URL, wrong HTTP method...) implement ErrorResponse

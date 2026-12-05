@@ -14,6 +14,12 @@ spring:
     hibernate:
       ddl-auto: update # creates/updates tables from entities (fine for local dev)
     open-in-view: false
+  # Step 9: uploads over 5 MB are rejected while the request is parsed, before any controller code runs.
+  # (Spring's default limit is 1 MB, which would block normal LinkedIn PDFs.)
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
 
 # Step 3: sign-in. No defaults for the secret on purpose: never commit secrets.
 app:
