@@ -14,3 +14,9 @@ spring:
     hibernate:
       ddl-auto: update # creates/updates tables from entities (fine for local dev)
     open-in-view: false
+
+# Step 3: sign-in. No defaults for the secret on purpose: never commit secrets.
+app:
+  google-client-id: ${GOOGLE_CLIENT_ID:}
+  jwt-secret: ${JWT_SECRET}            # at least 32 characters (256 bits) for HS256
+  jwt-expiry-hours: ${JWT_EXPIRY_HOURS:168} # 7 days
