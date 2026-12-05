@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import Button from '../components/Button'
 import Card from '../components/Card'
 import GoogleSignIn from '../components/GoogleSignIn'
@@ -6,6 +7,7 @@ import Input from '../components/Input'
 import { useToast } from '../components/Toast'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/AuthContext'
+import { REQUEST_KEY } from './Resume'
 
 const STORAGE_KEY = 'devprofile_usernames'
 const EMPTY = { githubUsername: '', leetcodeUsername: '', codeforcesHandle: '' }
@@ -45,7 +47,7 @@ export default function Home() {
   const [uploading, setUploading] = useState(false)
   const [dragOver, setDragOver] = useState(false)
   const [skipSignIn, setSkipSignIn] = useState(false) // "Continue without photo and email", this visit only
-  const [generating, setGenerating] = useState(false)
+  const navigate = useNavigate()
   const fileRef = useRef(null)
   const dialogRef = useRef(null)
 
@@ -102,28 +104,19 @@ export default function Home() {
     setEditing(key)
   }
 
-  const generate = async () => {
-    setGenerating(true)
-    try {
-      const linkedinItems = (items || [])
-        .filter((it) => it.title?.trim()) // the backend needs a title on every item
-        .map(({ key, ...it }) => ({ ...it, startDate: it.startDate || null, endDate: it.endDate || null }))
-      const blank = (s) => s.trim() || null
-      await api('/resume', {
-        method: 'POST',
-        body: {
-          githubUsername: blank(names.githubUsername),
-          leetcodeUsername: blank(names.leetcodeUsername),
-          codeforcesHandle: blank(names.codeforcesHandle),
-          linkedinItems,
-        },
-      })
-      toast.success('Resume generated')
-    } catch (e) {
-      toast.error(e.message)
-    } finally {
-      setGenerating(false)
-    }
+  // Save the request and let the resume page call the API (it shows the skeleton and caches the result).
+  const generate = () => {
+    const linkedinItems = (items || [])
+      .filter((it) => it.title?.trim()) // the backend needs a title on every item
+      .map(({ key, ...it }) => ({ ...it, startDate: it.startDate || null, endDate: it.endDate || null }))
+    const blank = (s) => s.trim() || null
+    sessionStorage.setItem(REQUEST_KEY, JSON.stringify({
+      githubUsername: blank(names.githubUsername),
+      leetcodeUsername: blank(names.leetcodeUsername),
+      codeforcesHandle: blank(names.codeforcesHandle),
+      linkedinItems,
+    }))
+    navigate('/resume')
   }
 
   return (
@@ -231,8 +224,8 @@ export default function Home() {
         </div>
       )}
 
-      <Button onClick={generate} disabled={generating || uploading} className="h-12 w-full text-base">
-        {generating ? 'Generating…' : 'Generate resume'}
+      <Button onClick={generate} disabled={uploading} className="h-12 w-full text-base">
+        Generate resume
       </Button>
 
       {/* Native <dialog>: showModal() adds a backdrop and traps focus; Esc closes it. Clicking the backdrop closes it too. */}
