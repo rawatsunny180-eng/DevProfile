@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import Button from '../components/Button'
 import Card from '../components/Card'
 import Skeleton from '../components/Skeleton'
@@ -48,6 +48,8 @@ export default function Resume() {
   const [downloading, setDownloading] = useState(false)
   const latest = useRef(null)
   const started = useRef(false) // React dev mode runs effects twice; this stops a double POST
+  const [params, setParams] = useSearchParams()
+  const savedParam = params.get('saved') // /resume?saved=12 opens saved resume 12 (link from the Profile page)
 
   const loadSaved = useCallback(() => {
     api('/resumes').then(setSaved).catch(() => setSaved([]))
@@ -78,25 +80,30 @@ export default function Resume() {
     if (cached && cached.request === JSON.stringify(request)) {
       latest.current = cached.data
       setData(cached.data)
-    } else {
-      generate()
+    } else if (!savedParam) {
+      generate() // don't generate a new one when the user came to look at a saved resume
     }
-  }, [request, generate])
+  }, [request, generate, savedParam])
 
   useEffect(() => {
     if (user) loadSaved()
     else setSaved(null)
   }, [user, loadSaved])
 
-  const openSaved = async (id) => {
+  const openSaved = useCallback(async (id) => {
     try {
       const res = await api(`/resumes/${id}`)
       setViewing(res)
       setData(res.data)
     } catch (e) {
       toast.error(e.message)
+      setParams({}, { replace: true }) // e.g. it was deleted: drop the bad ?saved= from the URL
     }
-  }
+  }, [toast, setParams])
+
+  useEffect(() => {
+    if (user && savedParam) openSaved(savedParam)
+  }, [user, savedParam, openSaved])
 
   const downloadPdf = async () => {
     setDownloading(true)
@@ -117,7 +124,7 @@ export default function Resume() {
     setData(latest.current)
   }
 
-  if (!request && !viewing) {
+  if (!request && !viewing && !(savedParam && user)) {
     return (
       <section className="mx-auto max-w-5xl py-10 sm:py-14">
         <Card className="animate-enter mx-auto max-w-md text-center">
