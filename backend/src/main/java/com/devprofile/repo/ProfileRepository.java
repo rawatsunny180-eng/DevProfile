@@ -7,4 +7,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface ProfileRepository extends JpaRepository<Profile, Long> {
     // "UserId" means profile.user.id
     Optional<Profile> findByUserId(Long userId);
+
+    void deleteByUserId(Long userId);
 }
