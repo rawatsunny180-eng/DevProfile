@@ -22,8 +22,7 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 // /api/resume and /api/import/linkedin are open to guests but still see the user if a token is sent.
                 // /error is where Spring sends failed requests; keep it open so error statuses come through.
-                // /api/stats/** is a temporary test endpoint (step 5), removed in step 8.
-                .requestMatchers("/api/health", "/api/auth/**", "/api/resume", "/api/import/linkedin", "/api/stats/**", "/error")
+                .requestMatchers("/api/health", "/api/auth/**", "/api/resume", "/api/import/linkedin", "/error")
                     .permitAll()
                 .anyRequest().authenticated())
             // Not signed in on a protected URL -> 401 (Spring's default here would be 403).
