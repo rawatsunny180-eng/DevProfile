@@ -20,3 +20,5 @@ app:
   google-client-id: ${GOOGLE_CLIENT_ID:}
   jwt-secret: ${JWT_SECRET}            # at least 32 characters (256 bits) for HS256
   jwt-expiry-hours: ${JWT_EXPIRY_HOURS:168} # 7 days
+  # Step 5: optional. Without it GitHub allows 60 requests/hour and streaks are approximate.
+  github-token: ${GITHUB_TOKEN:}
