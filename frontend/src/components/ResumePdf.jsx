@@ -76,6 +76,11 @@ function sectionBlocks(r, on, dark) {
   const ink = dark ? { color: '#FFFFFF' } : null
   const mute = dark ? { color: C.darkMuted } : s.muted
   return {
+    summary: r.summary && (
+      <Section title="Summary">
+        <Text>{r.summary}</Text>
+      </Section>
+    ),
     highlights: on.highlights && r.bullets.length > 0 && (
       <Section title="Highlights">
         {r.bullets.map((b, i) => (
@@ -159,12 +164,14 @@ function Classic({ r, on }) {
         <Photo src={r.photo} size={54} />
         <View style={{ marginLeft: 14, flex: 1 }}>
           <Text style={[s.bold, { fontSize: 20, lineHeight: 1.2 }]}>{r.name}</Text>
+          {r.headline && <Text style={[s.muted, { fontSize: 10.5, marginTop: 1 }]}>{r.headline}</Text>}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', marginTop: 3 }}>
             {r.email ? <Text style={s.muted}>{r.email}</Text> : <EmailBar />}
             {r.links.map((l) => <Text key={l} style={s.muted}> · {l}</Text>)}
           </View>
         </View>
       </View>
+      {b.summary}
       {b.highlights}
       <View style={{ flexDirection: 'row' }}>
         <View style={{ flex: 1, paddingRight: 20 }}>
@@ -203,6 +210,7 @@ function Modern({ r, on }) {
         <View style={{ paddingHorizontal: 22, paddingTop: 26 }}>
           <Photo src={r.photo} size={64} dark />
           <Text style={[s.bold, { color: '#FFFFFF', fontSize: 17, lineHeight: 1.2, marginTop: 12 }]}>{r.name}</Text>
+          {r.headline && <Text style={{ fontSize: 10.5, color: C.darkText, marginTop: 2 }}>{r.headline}</Text>}
           <View style={{ marginTop: 6 }}>
             {r.email ? <Text style={[s.small, { color: C.darkText }]}>{r.email}</Text> : <EmailBar dark />}
             {r.links.map((l) => <Text key={l} style={[s.small, { color: C.darkMuted }]}>{l}</Text>)}
@@ -213,6 +221,7 @@ function Modern({ r, on }) {
         </View>
       </View>
       <View style={{ flex: 1, marginLeft: '34%', paddingHorizontal: 28, paddingTop: 24, paddingBottom: 30 }}>
+        {main.summary}
         {main.highlights}
         {main.experience}
         {main.projects}

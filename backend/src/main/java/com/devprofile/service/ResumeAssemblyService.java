@@ -7,8 +7,10 @@ import com.devprofile.dto.PlatformStats;
 import com.devprofile.dto.ResumeData;
 import com.devprofile.dto.ResumeRequest;
 import com.devprofile.model.AppUser;
+import com.devprofile.model.Profile;
 import com.devprofile.model.SavedResume;
 import com.devprofile.repo.AppUserRepository;
+import com.devprofile.repo.ProfileRepository;
 import com.devprofile.repo.SavedResumeRepository;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -28,13 +30,15 @@ public class ResumeAssemblyService {
     private final Map<String, StatsConnector> connectors = new LinkedHashMap<>();
     private final AppUserRepository users;
     private final SavedResumeRepository resumes;
+    private final ProfileRepository profiles;
     private final ObjectMapper json;
 
     public ResumeAssemblyService(List<StatsConnector> connectorList, AppUserRepository users,
-            SavedResumeRepository resumes, ObjectMapper json) {
+            SavedResumeRepository resumes, ProfileRepository profiles, ObjectMapper json) {
         connectorList.forEach(c -> connectors.put(c.platform(), c));
         this.users = users;
         this.resumes = resumes;
+        this.profiles = profiles;
         this.json = json; // Spring's mapper, already set up to write LocalDate as "yyyy-MM-dd"
     }
 
@@ -71,11 +75,15 @@ public class ResumeAssemblyService {
 
         // Signed in = a valid token whose user still exists. Guests get null personal fields.
         AppUser user = userId == null ? null : users.findById(userId).orElse(null);
+        // Headline and summary from the Profile page. No profile row yet = null for both.
+        Profile profile = user == null ? null : profiles.findByUserId(user.getId()).orElse(null);
         List<ItemRequest> items = req.linkedinItems() != null ? req.linkedinItems() : List.of();
         ResumeData data = new ResumeData(
                 user != null ? user.getName() : null,
                 user != null ? user.getEmail() : null,
                 user != null ? user.getPictureUrl() : null,
+                profile != null ? profile.getHeadline() : null,
+                profile != null ? profile.getSummary() : null,
                 platforms, errors, bullets(platforms), items);
 
         // Only signed-in users get a SavedResume. Guests: nothing is written to the database.

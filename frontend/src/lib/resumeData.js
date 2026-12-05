@@ -30,9 +30,9 @@ export const SECTIONS = [
 export const ALL_SECTIONS_ON = Object.fromEntries(SECTIONS.map(([k]) => [k, true]))
 
 // How many entries of each list to show. The preview can shrink its font, so it allows more.
-export const PREVIEW_LIMITS = { experience: 4, education: 3, certs: 4, projects: 3, skills: 16, bullets: 4, text: 0 }
+export const PREVIEW_LIMITS = { experience: 4, education: 3, certs: 4, projects: 3, skills: 16, bullets: 4, text: 0, projectText: 0, summary: 0, headline: 0 }
 // The PDF uses fixed font sizes, so lists and long text are capped tighter to always fit one A4 page.
-export const PDF_LIMITS = { experience: 3, education: 2, certs: 3, projects: 2, skills: 14, bullets: 3, text: 140 }
+export const PDF_LIMITS = { experience: 3, education: 2, certs: 3, projects: 2, skills: 14, bullets: 3, text: 140, projectText: 120, summary: 200, headline: 80 }
 
 // Cut long text at a word boundary and add "…". max = 0 means no cut.
 const clip = (s, max) => {
@@ -59,12 +59,16 @@ export function buildResume(data, limits = PREVIEW_LIMITS) {
     name: data.name || Object.values(platforms).find((p) => p.name)?.name || 'Your name',
     email: data.email || null, // null for guests: show a placeholder
     photo: data.photoUrl || null,
+    // From the Profile page; null for guests or when blank, so nothing is shown.
+    headline: clip(data.headline?.trim(), limits.headline) || null,
+    summary: clip(data.summary?.trim(), limits.summary) || null,
     links: Object.entries(platforms).map(([id, p]) => PROFILE_URLS[id]?.(p.username)).filter(Boolean),
     bullets: (data.bullets || []).slice(0, limits.bullets).map((b) => clip(b, limits.text)),
     experience: byType('EXPERIENCE').slice(0, limits.experience).map(withText),
     education: byType('EDUCATION').slice(0, limits.education).map(withText),
     certs: byType('CERTIFICATION').slice(0, limits.certs),
-    projects: (platforms.github?.projects || []).slice(0, limits.projects).map(withText),
+    // Project descriptions get their own, shorter PDF limit (120) so the section stays compact.
+    projects: (platforms.github?.projects || []).slice(0, limits.projects).map((p) => ({ ...p, description: clip(p.description, limits.projectText) })),
     // Skills: LinkedIn skills first, then languages from GitHub, without duplicates.
     skills: [...new Set([...byType('SKILL').map((s) => s.title), ...Object.values(platforms).flatMap((p) => p.topLanguages || [])])].slice(0, limits.skills),
     stats: Object.entries(platforms).map(([id, p]) => ({ id, label: PLATFORM_NAMES[id] || id, username: p.username, rows: statRows(id, p) })),

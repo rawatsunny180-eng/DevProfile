@@ -347,6 +347,11 @@ function Paper({ data, template, sections }) {
   const modern = template === 'modern'
   const side = sideBlocks(r, sections, modern)
   const main = {
+    summary: r.summary && (
+      <PaperSection title="Summary">
+        <p className="whitespace-pre-line text-[#3d4252]">{r.summary}</p>
+      </PaperSection>
+    ),
     highlights: sections.highlights && r.bullets.length > 0 && (
       <PaperSection title="Highlights">
         <ul className="list-disc space-y-[0.2em] pl-[1.2em]">
@@ -394,6 +399,7 @@ function Paper({ data, template, sections }) {
               <div className="mb-[1.4em] h-[0.35em] w-[4em] rounded-full bg-brand" />
               <PhotoOrPlaceholder photo={r.photo} dark />
               <h2 className="mt-[0.8em] text-[1.8em] font-bold leading-tight tracking-tight text-white">{r.name}</h2>
+              {r.headline && <p className="mt-[0.2em] text-[1.05em] font-medium text-[#c9cedb]">{r.headline}</p>}
               <div className="mt-[0.4em] space-y-[0.1em] text-[0.9em] break-all">
                 {r.email ? <p>{r.email}</p> : <span className="inline-block h-[0.9em] w-[10em] rounded-full bg-[#232838] align-middle" aria-label="Email hidden" />}
                 {r.links.map((l) => <p key={l} className="text-[#8d95aa]">{l}</p>)}
@@ -403,6 +409,7 @@ function Paper({ data, template, sections }) {
               {side.certifications}
             </div>
             <div className="min-w-0 px-[2.6em]">
+              {main.summary}
               {main.highlights}
               {main.experience}
               {main.projects}
@@ -415,12 +422,14 @@ function Paper({ data, template, sections }) {
               <PhotoOrPlaceholder photo={r.photo} />
               <div className="min-w-0">
                 <h2 className="truncate text-[2.2em] font-bold leading-tight tracking-tight text-[#11141c]">{r.name}</h2>
+                {r.headline && <p className="mt-[0.2em] text-[1.05em] font-medium text-[#5a6072]">{r.headline}</p>}
                 <p className="mt-[0.3em] text-[0.95em] text-[#5a6072]">
                   {r.email ? r.email : <span className="inline-block h-[0.9em] w-[12em] rounded-full bg-[#eceef3] align-middle" aria-label="Email hidden" />}
                   {r.links.map((l) => <span key={l}> · {l}</span>)}
                 </p>
               </div>
             </header>
+            {main.summary}
             {main.highlights}
             <div className="grid grid-cols-[1fr_32%] gap-[2em]">
               <div className="min-w-0">
