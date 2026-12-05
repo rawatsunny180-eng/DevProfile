@@ -6,7 +6,6 @@ import com.devprofile.dto.ProjectDto;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -105,8 +104,8 @@ public class GithubConnector implements StatsConnector {
                 .map(e -> new DayCount(e.getKey(), e.getValue())).toList();
 
         return new PlatformStats(platform(), login, name, user.path("avatar_url").asText(null),
-                projects, topLanguages, total, days.size(), currentStreak(days), longestStreak(days),
-                activity, !hasToken);
+                projects, topLanguages, total, days.size(), Streaks.current(days), Streaks.longest(days),
+                activity, !hasToken, null);
     }
 
     // Exact daily contribution counts for the last year (needs a token: GraphQL never works anonymously).
@@ -145,37 +144,5 @@ public class GithubConnector implements StatsConnector {
             }
         }
         return days;
-    }
-
-    // Days in a row with activity, ending today. If today has nothing yet, the streak
-    // still counts from yesterday (the day isn't over). Example: active Dec 2,3,4, today Dec 5 -> 3.
-    private static int currentStreak(TreeMap<LocalDate, Integer> days) {
-        LocalDate day = LocalDate.now(ZoneOffset.UTC);
-        // The GraphQL calendar uses the user's time zone, which may already be "tomorrow" vs UTC.
-        if (!days.isEmpty() && days.lastKey().isAfter(day)) {
-            day = days.lastKey();
-        }
-        if (!days.containsKey(day)) {
-            day = day.minusDays(1);
-        }
-        int streak = 0;
-        while (days.containsKey(day)) {
-            streak++;
-            day = day.minusDays(1);
-        }
-        return streak;
-    }
-
-    // Longest run of consecutive active days. Example: Jan 1,2,3, Jan 7,8 -> 3.
-    private static int longestStreak(TreeMap<LocalDate, Integer> days) {
-        int longest = 0;
-        int run = 0;
-        LocalDate previous = null;
-        for (LocalDate day : days.keySet()) {
-            run = (previous != null && previous.plusDays(1).equals(day)) ? run + 1 : 1;
-            longest = Math.max(longest, run);
-            previous = day;
-        }
-        return longest;
     }
 }
