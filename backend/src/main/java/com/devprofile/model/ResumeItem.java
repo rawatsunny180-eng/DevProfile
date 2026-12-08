@@ -28,6 +28,8 @@ public class ResumeItem {
     @Column(columnDefinition = "text")
     private String description;
 
+    private String grade; // optional, e.g. "86%" or "CGPA 8.2"; used for education
+
     private int sortOrder;
 
     public Long getId() { return id; }
@@ -48,6 +50,8 @@ public class ResumeItem {
     public void setEndDate(LocalDate endDate) { this.endDate = endDate; }
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
+    public String getGrade() { return grade; }
+    public void setGrade(String grade) { this.grade = grade; }
     public int getSortOrder() { return sortOrder; }
     public void setSortOrder(int sortOrder) { this.sortOrder = sortOrder; }
 }

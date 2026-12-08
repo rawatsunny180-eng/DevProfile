@@ -67,6 +67,7 @@ public class ItemService {
         item.setStartDate(req.startDate());
         item.setEndDate(req.endDate());
         item.setDescription(req.description());
+        item.setGrade(req.grade());
         item.setSortOrder(req.sortOrder() == null ? 0 : req.sortOrder());
     }
 }

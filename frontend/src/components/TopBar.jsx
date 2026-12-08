@@ -24,9 +24,6 @@ export default function TopBar() {
         </Link>
         {loading ? null : user ? (
           <div className="flex min-w-0 items-center gap-2">
-            <Link to="/profile" className="rounded-control px-3 py-2 text-sm font-medium text-muted transition duration-150 hover:bg-surface-2 hover:text-text focus-visible:outline-2 focus-visible:outline-accent">
-              Profile
-            </Link>
             {user.pictureUrl ? (
               // no-referrer: Google photo URLs often fail to load when a referrer is sent
               <img src={user.pictureUrl} alt="" referrerPolicy="no-referrer" className="h-8 w-8 shrink-0 rounded-full border border-border" />

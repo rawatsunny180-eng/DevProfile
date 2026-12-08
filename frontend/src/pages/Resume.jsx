@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import Button from '../components/Button'
 import Card from '../components/Card'
@@ -6,7 +6,7 @@ import Skeleton from '../components/Skeleton'
 import { useToast } from '../components/Toast'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/AuthContext'
-import { ALL_SECTIONS_ON, PLATFORM_NAMES, SECTIONS, buildResume, dateRange, month } from '../lib/resumeData'
+import { ALL_SECTIONS_ON, CLASSIC_LEVELS, PLATFORM_NAMES, SECTIONS, buildClassic, buildResume, dateRange, educationParts, month } from '../lib/resumeData'
 
 // The input page saves the request here; we cache the result so a refresh doesn't generate (and save) again.
 export const REQUEST_KEY = 'devprofile_resume_request'
@@ -207,7 +207,9 @@ export default function Resume() {
                 <Button className="mt-5" onClick={generate}>Try again</Button>
               </div>
             ) : (
-              data && <Paper data={data} template={template} sections={sections} />
+              data && (template === 'classic'
+                ? <ClassicPaper data={data} sections={sections} />
+                : <Paper data={data} sections={sections} />)
             )}
           </div>
         </div>
@@ -312,7 +314,8 @@ const MAX_FONT = 1.75
 
 // The paper. Font size is tied to the paper's width (cqw = 1% of the container width) and
 // everything inside uses "em", so the whole page scales like a picture and always stays one A4 page.
-function Paper({ data, template, sections }) {
+// Modern template preview. (Classic has its own ClassicPaper below.)
+function Paper({ data, sections }) {
   const paperRef = useRef(null)
   const contentRef = useRef(null)
 
@@ -341,11 +344,10 @@ function Paper({ data, template, sections }) {
     observer.observe(paper)
     document.fonts?.ready.then(fit)
     return () => observer.disconnect()
-  }, [data, template, sections]) // template and toggles change the content height too
+  }, [data, sections]) // section toggles change the content height too
 
   const r = buildResume(data)
-  const modern = template === 'modern'
-  const side = sideBlocks(r, sections, modern)
+  const side = sideBlocks(r, sections, true)
   const main = {
     summary: r.summary && (
       <PaperSection title="Summary">
@@ -379,7 +381,7 @@ function Paper({ data, template, sections }) {
     ),
     education: sections.education && (
       <PaperSection title="Education" empty={r.education.length === 0}>
-        {r.education.map((it, i) => <Entry key={i} item={it} />)}
+        <EducationTable items={r.education} />
       </PaperSection>
     ),
   }
@@ -388,63 +390,152 @@ function Paper({ data, template, sections }) {
     <div className="@container mx-auto w-full max-w-[794px]">
       <article
         ref={paperRef}
-        className={`animate-enter aspect-[210/297] w-full overflow-hidden rounded-sm text-[#1f2330] shadow-[0_10px_40px_rgb(0_0_0/0.45)] ${modern ? 'py-[5%]' : 'bg-white px-[7%] py-[6%]'}`}
+        className="animate-enter aspect-[210/297] w-full overflow-hidden rounded-sm py-[5%] text-[#1f2330] shadow-[0_10px_40px_rgb(0_0_0/0.45)]"
         // Modern: a hard-stop gradient paints the dark sidebar the full page height, so the
         // content itself stays as tall as its text and the auto-fit keeps working.
-        style={{ lineHeight: 1.45, background: modern ? 'linear-gradient(to right, #11141c 34%, #ffffff 34%)' : undefined }}
+        style={{ lineHeight: 1.45, background: 'linear-gradient(to right, #11141c 34%, #ffffff 34%)' }}
       >
-        {modern ? (
-          <div ref={contentRef} className="grid grid-cols-[34%_1fr]">
-            <div className="min-w-0 px-[2.2em] text-[#c9cedb]">
-              <div className="mb-[1.4em] h-[0.35em] w-[4em] rounded-full bg-brand" />
-              <PhotoOrPlaceholder photo={r.photo} dark />
-              <h2 className="mt-[0.8em] text-[1.8em] font-bold leading-tight tracking-tight text-white">{r.name}</h2>
-              {r.headline && <p className="mt-[0.2em] text-[1.05em] font-medium text-[#c9cedb]">{r.headline}</p>}
-              <div className="mt-[0.4em] space-y-[0.1em] text-[0.9em] break-all">
-                {r.email ? <p>{r.email}</p> : <span className="inline-block h-[0.9em] w-[10em] rounded-full bg-[#232838] align-middle" aria-label="Email hidden" />}
-                {r.links.map((l) => <p key={l} className="text-[#8d95aa]">{l}</p>)}
-              </div>
-              {side.stats}
-              {side.skills}
-              {side.certifications}
+        <div ref={contentRef} className="grid grid-cols-[34%_1fr]">
+          <div className="min-w-0 px-[2.2em] text-[#c9cedb]">
+            <div className="mb-[1.4em] h-[0.35em] w-[4em] rounded-full bg-brand" />
+            <PhotoOrPlaceholder photo={r.photo} dark />
+            <h2 className="mt-[0.8em] text-[1.8em] font-bold leading-tight tracking-tight text-white">{r.name}</h2>
+            {r.headline && <p className="mt-[0.2em] text-[1.05em] font-medium text-[#c9cedb]">{r.headline}</p>}
+            <div className="mt-[0.4em] space-y-[0.1em] text-[0.9em] break-all">
+              {r.email ? <p>{r.email}</p> : <span className="inline-block h-[0.9em] w-[10em] rounded-full bg-[#232838] align-middle" aria-label="Email hidden" />}
+              {r.links.map((l) => <p key={l} className="text-[#8d95aa]">{l}</p>)}
             </div>
-            <div className="min-w-0 px-[2.6em]">
-              {main.summary}
-              {main.highlights}
-              {main.experience}
-              {main.projects}
-              {main.education}
-            </div>
+            {side.stats}
+            {side.skills}
+            {side.certifications}
           </div>
-        ) : (
-          <div ref={contentRef}>
-            <header className="flex items-center gap-[1.4em] border-b border-[#e3e5ec] pb-[1.2em]">
-              <PhotoOrPlaceholder photo={r.photo} />
-              <div className="min-w-0">
-                <h2 className="truncate text-[2.2em] font-bold leading-tight tracking-tight text-[#11141c]">{r.name}</h2>
-                {r.headline && <p className="mt-[0.2em] text-[1.05em] font-medium text-[#5a6072]">{r.headline}</p>}
-                <p className="mt-[0.3em] text-[0.95em] text-[#5a6072]">
-                  {r.email ? r.email : <span className="inline-block h-[0.9em] w-[12em] rounded-full bg-[#eceef3] align-middle" aria-label="Email hidden" />}
-                  {r.links.map((l) => <span key={l}> · {l}</span>)}
-                </p>
-              </div>
-            </header>
+          <div className="min-w-0 px-[2.6em]">
             {main.summary}
             {main.highlights}
-            <div className="grid grid-cols-[1fr_32%] gap-[2em]">
-              <div className="min-w-0">
-                {main.experience}
-                {main.projects}
-                {main.education}
-              </div>
-              <div className="min-w-0">
-                {side.stats}
-                {side.skills}
-                {side.certifications}
-              </div>
-            </div>
+            {main.experience}
+            {main.projects}
+            {main.education}
           </div>
-        )}
+        </div>
+      </article>
+    </div>
+  )
+}
+
+// Classic: same layout and sizes as the Classic PDF (10pt Helvetica-like text on A4, 40pt/36pt margins).
+// 10pt on a 595pt-wide page = 1.68cqw, and every size inside is in em, so 1em = 10pt.
+const CLASSIC_FONT = (10 / 595) * 100
+
+// Classic section: bold capital heading with a thin full-width line under it.
+const Section = ({ title, children }) => (
+  <section className="mt-[0.9em]">
+    <h3 className="mb-[0.4em] border-b-[0.075em] border-black pb-[0.1em] text-[1.05em] font-bold uppercase tracking-[0.05em]">{title}</h3>
+    {children}
+  </section>
+)
+const Bullets = ({ list, className = '' }) => (
+  <ul className={`list-disc pl-[1.1em] ${className}`}>
+    {list.map((b, i) => <li key={i}>{b}</li>)}
+  </ul>
+)
+
+function ClassicPaper({ data, sections }) {
+  const paperRef = useRef(null)
+  const contentRef = useRef(null)
+  // The fit level belongs to one data/sections pair: when either changes, start again at level 0 (full text).
+  const [fit, setFit] = useState({ data, sections, level: 0 })
+  const level = fit.data === data && fit.sections === sections ? fit.level : 0
+  const last = CLASSIC_LEVELS.length - 1
+
+  // Full text first. If it overflows the page, step to the next fit level (shorter text).
+  // Only if the last level still overflows does the font shrink (same search as the Modern preview).
+  useLayoutEffect(() => {
+    const paper = paperRef.current
+    const content = contentRef.current
+    const check = () => {
+      const cs = getComputedStyle(paper)
+      const available = paper.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)
+      paper.style.fontSize = `${CLASSIC_FONT}cqw`
+      if (content.offsetHeight <= available) return
+      if (level < last) return setFit({ data, sections, level: level + 1 }) // re-renders with shorter text
+      let lo = MIN_FONT
+      let hi = CLASSIC_FONT
+      for (let i = 0; i < 10; i++) {
+        const mid = (lo + hi) / 2
+        paper.style.fontSize = `${mid}cqw`
+        if (content.offsetHeight <= available) lo = mid
+        else hi = mid
+      }
+      paper.style.fontSize = `${lo}cqw`
+    }
+    check()
+    const observer = new ResizeObserver(check)
+    observer.observe(paper)
+    return () => observer.disconnect()
+  }, [data, sections, level, last])
+
+  const r = buildClassic(data, level)
+
+  return (
+    <div className="@container mx-auto w-full max-w-[794px]">
+      <article
+        ref={paperRef}
+        className="animate-enter aspect-[210/297] w-full overflow-hidden rounded-sm bg-white px-[6.72%] py-[6.05%] text-black shadow-[0_10px_40px_rgb(0_0_0/0.45)]"
+        style={{ lineHeight: 1.35, fontFamily: 'Helvetica, Arial, sans-serif' }}
+      >
+        <div ref={contentRef}>
+          <h2 className="text-center text-[1.7em] font-bold leading-[1.2]">{r.name}</h2>
+          {r.contact.length > 0 && (
+            <p className="mt-[0.3em] text-center break-words">
+              {r.contact.map(([text, href], i) => (
+                <Fragment key={text}>
+                  {i > 0 && ' | '}
+                  {href ? <a href={href} target="_blank" rel="noreferrer" className="hover:underline">{text}</a> : text}
+                </Fragment>
+              ))}
+            </p>
+          )}
+          {r.summary && <Section title="Summary"><p>{r.summary}</p></Section>}
+          {sections.education && r.education.length > 0 && (
+            <Section title="Education">
+              {r.education.map((e, i) => (
+                <div key={i} className="mb-[0.4em]">
+                  <p className="flex justify-between gap-[1em]"><b className="min-w-0">{e.degree}</b><span className="shrink-0">{e.year}</span></p>
+                  {e.line && <p>{e.line}</p>}
+                </div>
+              ))}
+            </Section>
+          )}
+          {sections.skills && r.skills.length > 0 && (
+            <Section title="Skills">
+              <Bullets list={r.skills} className="grid grid-cols-4 gap-x-[0.4em]" />
+            </Section>
+          )}
+          {sections.experience && r.experience.length > 0 && (
+            <Section title="Experience">
+              {r.experience.map((it, i) => (
+                <div key={i} className="mb-[0.4em]">
+                  <p className="flex justify-between gap-[1em]"><b className="min-w-0">{it.title}</b><span className="shrink-0">{it.dates}</span></p>
+                  {it.org && <p>{it.org}</p>}
+                  <Bullets list={it.bullets} />
+                </div>
+              ))}
+            </Section>
+          )}
+          {sections.projects && r.projects.length > 0 && (
+            <Section title="Projects">
+              {r.projects.map((p, i) => (
+                <div key={p.name} className="mb-[0.4em]">
+                  <p className="font-bold">{i + 1}. {p.name}</p>
+                  {p.tech && <p className="italic">Tech Stack: {p.tech}</p>}
+                  {p.description && <p>{p.description}</p>}
+                </div>
+              ))}
+            </Section>
+          )}
+          {sections.stats && r.stats.length > 0 && <Section title="Coding Stats"><Bullets list={r.stats} /></Section>}
+          {sections.certifications && r.certs.length > 0 && <Section title="Certifications"><Bullets list={r.certs} /></Section>}
+        </div>
       </article>
     </div>
   )
@@ -495,6 +586,33 @@ function PaperSection({ title, empty = false, dark = false, children }) {
       <h3 className={`mb-[0.5em] text-[0.85em] font-bold uppercase tracking-[0.12em] ${dark ? 'text-[#22d3ee]' : 'text-[#6d28d9]'}`}>{title}</h3>
       {empty ? <p className={`italic ${dark ? 'text-[#8d95aa]' : 'text-[#8a90a0]'}`}>Not added yet</p> : children}
     </section>
+  )
+}
+
+// Education as three columns: "Degree · School" | MARKS | YEAR. No borders or backgrounds.
+// A grid with one heading row; each entry then fills the next three cells. A missing value leaves its cell empty.
+function EducationTable({ items }) {
+  const head = 'text-right text-[0.75em] font-bold uppercase tracking-[0.12em] text-[#6d28d9]' // like PaperSection's h3, smaller
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)_7em_3.5em] items-baseline gap-x-[1em] gap-y-[0.5em]">
+      <span />
+      <span className={head}>Marks</span>
+      <span className={head}>Year</span>
+      {items.map((it, i) => {
+        const e = educationParts(it)
+        return (
+          // Fragment groups the three cells without adding a wrapper element that would break the grid.
+          <Fragment key={i}>
+            <div className="min-w-0">
+              <p className="font-semibold text-[#11141c]">{e.left}</p>
+              {it.description && <p className="mt-[0.2em] line-clamp-3 whitespace-pre-line text-[#3d4252]">{it.description}</p>}
+            </div>
+            <p className="text-right text-[#3d4252]">{e.marks}</p>
+            <p className="text-right text-[0.9em] text-[#5a6072]">{e.year}</p>
+          </Fragment>
+        )
+      })}
+    </div>
   )
 }
 

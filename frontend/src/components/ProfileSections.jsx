@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useId, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import Button from '../components/Button'
-import Card from '../components/Card'
-import GoogleSignIn from '../components/GoogleSignIn'
-import Input from '../components/Input'
-import Skeleton from '../components/Skeleton'
-import { useToast } from '../components/Toast'
+import Button from './Button'
+import Card from './Card'
+import Input from './Input'
+import Skeleton from './Skeleton'
+import { useToast } from './Toast'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/AuthContext'
-import { REQUEST_KEY } from './Resume'
+import { REQUEST_KEY } from '../pages/Resume'
 
 // Small inline SVG icons (same style as the Resume page).
 const Icon = ({ d, className = 'h-4 w-4' }) => (
@@ -25,14 +24,11 @@ const ICONS = {
   trash: 'M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6',
   x: 'M18 6 6 18M6 6l12 12',
   plus: 'M12 5v14M5 12h14',
-  user: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
   file: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6',
 }
 
-const EMPTY_PROFILE = {
-  headline: '', summary: '', phone: '', location: '',
-  githubUsername: '', leetcodeUsername: '', codeforcesHandle: '',
-}
+// The usernames are not here: they are typed in the "Coding accounts" card at the top of Home.
+const EMPTY_PROFILE = { headline: '', summary: '', phone: '', location: '' }
 
 // Labels for the three timeline sections. "org" is the label for the organization field.
 const TIMELINES = [
@@ -47,7 +43,8 @@ const byOrder = (a, b) => a.sortOrder - b.sortOrder || a.id - b.id
 // The backend's PUT /api/items/{id} wants the full item, not just the changed field.
 const toRequest = (item) => ({
   type: item.type, title: item.title, organization: item.organization || null, location: item.location || null,
-  startDate: item.startDate || null, endDate: item.endDate || null, description: item.description || null, sortOrder: item.sortOrder,
+  startDate: item.startDate || null, endDate: item.endDate || null, description: item.description || null,
+  grade: item.grade || null, sortOrder: item.sortOrder,
 })
 
 const monthYear = (d) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }) : '')
@@ -82,8 +79,9 @@ function IconButton({ icon, label, className = '', ...props }) {
   )
 }
 
-export default function Profile() {
-  const { user, loading: authLoading, signOut } = useAuth()
+// The signed-in part of the Home page. `names` are the usernames from Home's "Coding accounts" card.
+export default function ProfileSections({ names }) {
+  const { user, signOut } = useAuth()
   const toast = useToast()
   const navigate = useNavigate()
   const [profile, setProfile] = useState(null) // null = still loading
@@ -111,7 +109,8 @@ export default function Profile() {
     e.preventDefault() // stop the browser from reloading the page on form submit
     setSavingProfile(true)
     try {
-      await api('/profile', { method: 'PUT', body: profile })
+      // Merge in the usernames from the top card so they are saved too.
+      await api('/profile', { method: 'PUT', body: { ...profile, ...names } })
       toast.success('Profile saved')
     } catch (err) {
       toast.error(err.message)
@@ -188,28 +187,13 @@ export default function Profile() {
     }
   }
 
-  if (authLoading) return <PageSkeleton />
-
-  if (!user) {
-    return (
-      <section className="py-10 sm:py-14">
-        <Card className="animate-enter mx-auto max-w-md text-center">
-          <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-surface-2 text-accent-2"><Icon d={ICONS.user} className="h-5 w-5" /></span>
-          <h1 className="mt-4 text-lg font-semibold">Sign in to edit your profile</h1>
-          <p className="mt-1 text-sm text-muted">Your profile, experience and saved resumes are kept in your account.</p>
-          <div className="mt-5 flex justify-center"><GoogleSignIn /></div>
-        </Card>
-      </section>
-    )
-  }
-
   if (!profile) return <PageSkeleton />
 
   const set = (key) => (e) => setProfile((p) => ({ ...p, [key]: e.target.value }))
 
   return (
-    <section className="py-8 sm:py-10">
-      <h1 className="animate-enter text-[28px] font-bold tracking-tight sm:text-[32px]">Profile</h1>
+    <section className="pt-4">
+      <h2 className="animate-enter text-[28px] font-bold tracking-tight sm:text-[32px]">Profile</h2>
       <p className="mt-1 text-sm text-muted">Everything here is used when your resume is generated.</p>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
@@ -228,9 +212,6 @@ export default function Profile() {
                 <Textarea label="Summary" className="sm:col-span-2" value={profile.summary} onChange={set('summary')} maxLength={5000} placeholder="Two or three lines about what you build and what you are looking for." />
                 <Input label="Phone" value={profile.phone} onChange={set('phone')} maxLength={50} placeholder="+91 98765 43210" />
                 <Input label="Location" value={profile.location} onChange={set('location')} maxLength={255} placeholder="Bengaluru, India" />
-                <Input label="GitHub username" value={profile.githubUsername} onChange={set('githubUsername')} maxLength={100} placeholder="octocat" />
-                <Input label="LeetCode username" value={profile.leetcodeUsername} onChange={set('leetcodeUsername')} maxLength={100} placeholder="neal_wu" />
-                <Input label="Codeforces handle" value={profile.codeforcesHandle} onChange={set('codeforcesHandle')} maxLength={100} placeholder="tourist" />
               </div>
               <div className="mt-5 flex justify-end">
                 <Button type="submit" disabled={savingProfile}>{savingProfile ? 'Saving…' : 'Save profile'}</Button>
@@ -258,7 +239,7 @@ export default function Profile() {
 
         {/* Right: live preview and saved resumes. Sticky on desktop so it stays in view while editing. */}
         <div className="flex min-w-0 flex-col gap-6 lg:sticky lg:top-24 lg:self-start">
-          <PreviewCard user={user} profile={profile} items={items} ofType={ofType} />
+          <PreviewCard user={user} profile={profile} names={names} items={items} ofType={ofType} />
           <SavedResumes saved={saved} onDelete={deleteResume} />
         </div>
       </div>
@@ -268,7 +249,7 @@ export default function Profile() {
 
 function PageSkeleton() {
   return (
-    <section className="py-8 sm:py-10">
+    <section className="pt-4">
       <Skeleton className="h-8 w-40" />
       <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="flex flex-col gap-6">
@@ -283,7 +264,8 @@ function PageSkeleton() {
 
 // Add/edit form for experience, education and certifications.
 function ItemForm({ config, initial, onSave, onCancel }) {
-  const [f, setF] = useState({ title: '', organization: '', location: '', startDate: '', endDate: '', description: '', ...initial })
+  const [f, setF] = useState({ title: '', organization: '', location: '', startDate: '', endDate: '', description: '', grade: '', ...initial })
+  const edu = config.type === 'EDUCATION' // education: no Start field, plus a Grade field
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const set = (key) => (e) => setF((x) => ({ ...x, [key]: e.target.value }))
@@ -291,7 +273,8 @@ function ItemForm({ config, initial, onSave, onCancel }) {
   const submit = async (e) => {
     e.preventDefault()
     if (!f.title.trim()) return setError(`${config.titleLabel} is required`)
-    if (f.startDate && f.endDate && f.endDate < f.startDate) return setError('End date is before start date')
+    // Skipped for education: an imported start date may be stored but is hidden, so the error would be confusing.
+    if (!edu && f.startDate && f.endDate && f.endDate < f.startDate) return setError('End date is before start date')
     setBusy(true)
     try {
       await onSave({ ...f, title: f.title.trim() })
@@ -306,11 +289,23 @@ function ItemForm({ config, initial, onSave, onCancel }) {
       <div className="grid gap-4 sm:grid-cols-2">
         <Input label={config.titleLabel} value={f.title} onChange={set('title')} maxLength={255} placeholder={config.titlePh} autoFocus />
         <Input label={config.org} value={f.organization || ''} onChange={set('organization')} maxLength={255} placeholder={config.orgPh} />
-        <Input label="Location" value={f.location || ''} onChange={set('location')} maxLength={255} placeholder="Remote" />
-        <div className="grid grid-cols-2 gap-3">
-          <Input label="Start" type="date" value={f.startDate || ''} onChange={set('startDate')} />
-          <Input label="End" type="date" value={f.endDate || ''} onChange={set('endDate')} />
-        </div>
+        {edu ? (
+          <>
+            <div className="grid grid-cols-2 gap-3">
+              <Input label="Location" value={f.location || ''} onChange={set('location')} maxLength={255} placeholder="Remote" />
+              <Input label="Grade" value={f.grade || ''} onChange={set('grade')} maxLength={50} placeholder="CGPA 8.2 or 86%" />
+            </div>
+            <Input label="End" type="date" value={f.endDate || ''} onChange={set('endDate')} />
+          </>
+        ) : (
+          <>
+            <Input label="Location" value={f.location || ''} onChange={set('location')} maxLength={255} placeholder="Remote" />
+            <div className="grid grid-cols-2 gap-3">
+              <Input label="Start" type="date" value={f.startDate || ''} onChange={set('startDate')} />
+              <Input label="End" type="date" value={f.endDate || ''} onChange={set('endDate')} />
+            </div>
+          </>
+        )}
         <Textarea label="Description" className="sm:col-span-2" rows={3} value={f.description || ''} onChange={set('description')} maxLength={5000} placeholder="What you did and the impact, one point per line." />
       </div>
       <p className="mt-2 text-xs text-muted">Leave End empty if it is ongoing.</p>
@@ -375,10 +370,13 @@ function TimelineSection({ config, items, onAdd, onUpdate, onDelete, onMove, del
                 <div className="flex gap-3">
                   <div className="min-w-0 flex-1">
                     <p className="font-medium">{item.title}</p>
-                    {(item.organization || item.location) && (
-                      <p className="text-sm text-muted">{[item.organization, item.location].filter(Boolean).join(' · ')}</p>
+                    {(item.organization || item.location || item.grade) && (
+                      <p className="text-sm text-muted">{[item.organization, item.location, item.grade].filter(Boolean).join(' · ')}</p>
                     )}
-                    {(item.startDate || item.endDate) && (
+                    {/* Education shows only End, since its Start field is hidden. */}
+                    {item.type === 'EDUCATION' ? item.endDate && (
+                      <p className="mt-0.5 font-mono text-xs text-muted">{monthYear(item.endDate)}</p>
+                    ) : (item.startDate || item.endDate) && (
                       <p className="mt-0.5 font-mono text-xs text-muted">
                         {monthYear(item.startDate) || '?'} – {item.endDate ? monthYear(item.endDate) : 'Present'}
                       </p>
@@ -495,13 +493,13 @@ function DangerZone({ onConfirm }) {
 }
 
 // Updates live as the form on the left changes (it reads the same state).
-function PreviewCard({ user, profile, items, ofType }) {
+function PreviewCard({ user, profile, names, items, ofType }) {
   const skills = ofType('SKILL')
   const counts = TIMELINES.map((t) => ({ label: t.title, n: items.filter((i) => i.type === t.type).length }))
   const handles = [
-    ['GitHub', profile.githubUsername],
-    ['LeetCode', profile.leetcodeUsername],
-    ['Codeforces', profile.codeforcesHandle],
+    ['GitHub', names.githubUsername],
+    ['LeetCode', names.leetcodeUsername],
+    ['Codeforces', names.codeforcesHandle],
   ].filter(([, v]) => v)
 
   return (
@@ -557,7 +555,7 @@ function SavedResumes({ saved, onDelete }) {
         <div className="mt-4 text-center">
           <span className="mx-auto grid h-10 w-10 place-items-center rounded-full bg-surface-2 text-accent-2"><Icon d={ICONS.file} className="h-5 w-5" /></span>
           <p className="mt-2 text-sm text-muted">No saved resumes yet. Each resume you generate is saved here.</p>
-          <Link to="/" className="mt-3 inline-block text-sm font-medium text-accent-2 hover:underline">Generate one</Link>
+          <a href="#generate" className="mt-3 inline-block text-sm font-medium text-accent-2 hover:underline">Generate one</a>
         </div>
       ) : (
         <ul className="mt-3 divide-y divide-border">

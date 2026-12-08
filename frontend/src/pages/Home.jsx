@@ -4,6 +4,7 @@ import Button from '../components/Button'
 import Card from '../components/Card'
 import GoogleSignIn from '../components/GoogleSignIn'
 import Input from '../components/Input'
+import ProfileSections from '../components/ProfileSections'
 import { useToast } from '../components/Toast'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/AuthContext'
@@ -51,18 +52,20 @@ export default function Home() {
   const fileRef = useRef(null)
   const dialogRef = useRef(null)
 
-  // Signed in: show the usernames saved on the server. Signed out: go back to this browser's saved values.
+  // Signed in: show only the usernames saved in the profile (never this browser's guest values).
+  // Signed out: go back to this browser's saved values.
   useEffect(() => {
     if (!user) {
       setNames(loadSaved())
       return
     }
+    setNames(EMPTY) // clear guest values while the profile loads
     api('/profile')
-      .then((p) => setNames((prev) => ({
-        githubUsername: p.githubUsername || prev.githubUsername,
-        leetcodeUsername: p.leetcodeUsername || prev.leetcodeUsername,
-        codeforcesHandle: p.codeforcesHandle || prev.codeforcesHandle,
-      })))
+      .then((p) => setNames({
+        githubUsername: p?.githubUsername ?? '',
+        leetcodeUsername: p?.leetcodeUsername ?? '',
+        codeforcesHandle: p?.codeforcesHandle ?? '',
+      }))
       .catch(() => {})
   }, [user])
 
@@ -120,7 +123,8 @@ export default function Home() {
   }
 
   return (
-    <section className="mx-auto max-w-3xl space-y-6 py-10 sm:py-14">
+    <section className="space-y-6 py-10 sm:py-14">
+      <div className="mx-auto max-w-3xl space-y-6">
       <header className="animate-enter text-center">
         <h1 className="text-3xl font-bold tracking-tight sm:text-[32px]">
           Your coding profile, <span className="text-brand">in one place</span>
@@ -209,7 +213,12 @@ export default function Home() {
           </div>
         )}
       </Card>
+      </div>
 
+      {/* Profile editor, only for signed-in users. It saves the usernames typed above. */}
+      {user && <ProfileSections names={names} />}
+
+      <div className="mx-auto max-w-3xl space-y-6">
       {/* Guest warning, right above Generate. Disappears when signed in. */}
       {!user && !skipSignIn && (
         <div role="alert" className="animate-enter rounded-card border border-medium/40 bg-medium/10 p-4 sm:p-5">
@@ -224,9 +233,13 @@ export default function Home() {
         </div>
       )}
 
-      <Button onClick={generate} disabled={uploading} className="h-12 w-full text-base">
-        Generate resume
-      </Button>
+      {/* sticky bottom-4: stays pinned to the bottom of the screen while scrolling, so it's reachable anywhere on the page */}
+      <div id="generate" className="sticky bottom-4 z-30 scroll-mb-4">
+        <Button onClick={generate} disabled={uploading} className="h-12 w-full text-base shadow-lg shadow-black/40">
+          Generate resume
+        </Button>
+      </div>
+      </div>
 
       {/* Native <dialog>: showModal() adds a backdrop and traps focus; Esc closes it. Clicking the backdrop closes it too. */}
       <dialog

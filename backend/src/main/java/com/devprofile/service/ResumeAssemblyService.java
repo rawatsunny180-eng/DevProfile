@@ -8,16 +8,22 @@ import com.devprofile.dto.ResumeData;
 import com.devprofile.dto.ResumeRequest;
 import com.devprofile.model.AppUser;
 import com.devprofile.model.Profile;
+import com.devprofile.model.ResumeItem;
+import com.devprofile.model.ResumeItemType;
 import com.devprofile.model.SavedResume;
 import com.devprofile.repo.AppUserRepository;
 import com.devprofile.repo.ProfileRepository;
+import com.devprofile.repo.ResumeItemRepository;
 import com.devprofile.repo.SavedResumeRepository;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import org.springframework.stereotype.Service;
@@ -31,14 +37,17 @@ public class ResumeAssemblyService {
     private final AppUserRepository users;
     private final SavedResumeRepository resumes;
     private final ProfileRepository profiles;
+    private final ResumeItemRepository savedItems;
     private final ObjectMapper json;
 
     public ResumeAssemblyService(List<StatsConnector> connectorList, AppUserRepository users,
-            SavedResumeRepository resumes, ProfileRepository profiles, ObjectMapper json) {
+            SavedResumeRepository resumes, ProfileRepository profiles,
+            ResumeItemRepository savedItems, ObjectMapper json) {
         connectorList.forEach(c -> connectors.put(c.platform(), c));
         this.users = users;
         this.resumes = resumes;
         this.profiles = profiles;
+        this.savedItems = savedItems;
         this.json = json; // Spring's mapper, already set up to write LocalDate as "yyyy-MM-dd"
     }
 
@@ -75,15 +84,20 @@ public class ResumeAssemblyService {
 
         // Signed in = a valid token whose user still exists. Guests get null personal fields.
         AppUser user = userId == null ? null : users.findById(userId).orElse(null);
-        // Headline and summary from the Profile page. No profile row yet = null for both.
+        // Headline, summary, phone and location from the Profile page. No profile row yet = all null.
         Profile profile = user == null ? null : profiles.findByUserId(user.getId()).orElse(null);
-        List<ItemRequest> items = req.linkedinItems() != null ? req.linkedinItems() : List.of();
+        List<ItemRequest> linkedin = req.linkedinItems() != null ? req.linkedinItems() : List.of();
+        // Signed in: saved Profile items first, then LinkedIn items that are not already saved.
+        List<ItemRequest> items = user == null ? linkedin
+                : merge(savedItems.findByUserIdOrderBySortOrderAsc(user.getId()), linkedin);
         ResumeData data = new ResumeData(
                 user != null ? user.getName() : null,
                 user != null ? user.getEmail() : null,
                 user != null ? user.getPictureUrl() : null,
                 profile != null ? profile.getHeadline() : null,
                 profile != null ? profile.getSummary() : null,
+                profile != null ? profile.getPhone() : null,
+                profile != null ? profile.getLocation() : null,
                 platforms, errors, bullets(platforms), items);
 
         // Only signed-in users get a SavedResume. Guests: nothing is written to the database.
@@ -102,6 +116,34 @@ public class ResumeAssemblyService {
             throw new IllegalStateException("Could not convert resume to JSON", e);
         }
         resumes.save(saved);
+    }
+
+    // Saved items keep their Profile order. A LinkedIn item is skipped when a saved item
+    // (or an earlier LinkedIn item) has the same type, title and organization, ignoring case and spaces.
+    // Education: if the Profile has any education, LinkedIn education is left out completely.
+    private static List<ItemRequest> merge(List<ResumeItem> saved, List<ItemRequest> linkedin) {
+        List<ItemRequest> out = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        saved.forEach(i -> {
+            ItemRequest r = new ItemRequest(i.getType(), i.getTitle(), i.getOrganization(), i.getLocation(),
+                    i.getStartDate(), i.getEndDate(), i.getDescription(), i.getGrade(), i.getSortOrder());
+            if (seen.add(key(r))) out.add(r);
+        });
+        boolean profileHasEducation = saved.stream().anyMatch(i -> i.getType() == ResumeItemType.EDUCATION);
+        linkedin.forEach(r -> {
+            if (profileHasEducation && r.type() == ResumeItemType.EDUCATION) return; // skip, Profile wins
+            if (seen.add(key(r))) out.add(r); // add() returns false if the key was already there
+        });
+        return out;
+    }
+
+    // e.g. "EDUCATION|b.tech, computer science|iit delhi"
+    private static String key(ItemRequest r) {
+        return r.type() + "|" + norm(r.title()) + "|" + norm(r.organization());
+    }
+
+    private static String norm(String s) {
+        return s == null ? "" : s.trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
     }
 
     private static String errorMessage(Throwable t) {

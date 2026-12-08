@@ -293,7 +293,7 @@ public class LinkedInImportService {
     private static ItemRequest item(ResumeItemType type, String title, String org, String location,
                                     LocalDate start, LocalDate end, String description, int sortOrder) {
         return new ItemRequest(type, cut(title, 255), cut(org, 255), cut(location, 255),
-                start, end, cut(description, 5000), sortOrder);
+                start, end, cut(description, 5000), null, sortOrder); // LinkedIn exports have no grade
     }
 
     private static String cut(String s, int max) {

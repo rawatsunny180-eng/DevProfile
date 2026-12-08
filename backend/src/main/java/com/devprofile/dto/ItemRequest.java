@@ -15,5 +15,6 @@ public record ItemRequest(
         LocalDate startDate,
         LocalDate endDate,
         @Size(max = 5000) String description,
+        @Size(max = 50) String grade, // optional, e.g. "CGPA 8.2"
         Integer sortOrder) { // null = 0
 }

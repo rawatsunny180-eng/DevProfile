@@ -1,7 +1,6 @@
-import { Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
 import TopBar from './components/TopBar'
 import Home from './pages/Home'
-import Profile from './pages/Profile'
 import Resume from './pages/Resume'
 
 export default function App() {
@@ -12,7 +11,8 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/resume" element={<Resume />} />
-          <Route path="/profile" element={<Profile />} />
+          {/* The profile now lives on the Home page; keep old /profile links working. */}
+          <Route path="/profile" element={<Navigate to="/" replace />} />
           <Route path="*" element={<Home />} />
         </Routes>
       </main>

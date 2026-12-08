@@ -2,8 +2,8 @@
 // react-pdf has its own building blocks (Document, Page, View, Text) instead of HTML tags,
 // and styles are plain JS objects (sizes in points; an A4 page is 595 x 842 pt).
 // Resume.jsx imports this file only when "Download PDF" is clicked, so the big library isn't in the main bundle.
-import { Defs, Document, Font, Image, LinearGradient, Page, Path, Rect, Stop, StyleSheet, Svg, Text, View, pdf } from '@react-pdf/renderer'
-import { PDF_LIMITS, buildResume, dateRange, month } from '../lib/resumeData'
+import { Defs, Document, Font, Image, LinearGradient, Link, Page, Path, Rect, Stop, StyleSheet, Svg, Text, View, pdf } from '@react-pdf/renderer'
+import { CLASSIC_LEVELS, PDF_LIMITS, buildClassic, buildResume, dateRange, educationParts, month } from '../lib/resumeData'
 
 // Don't split words with hyphens at line ends.
 Font.registerHyphenationCallback((word) => [word])
@@ -30,6 +30,11 @@ const s = StyleSheet.create({
   bullet: { flexDirection: 'row', marginBottom: 2 },
   chips: { flexDirection: 'row', flexWrap: 'wrap' },
   chip: { borderRadius: 8, paddingVertical: 1.5, paddingHorizontal: 6, marginRight: 3, marginBottom: 3, fontSize: 8.5 },
+  // Education columns: flexible left cell, fixed-width MARKS and YEAR cells on the right.
+  eduRow: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 4 },
+  eduMarks: { width: 70, textAlign: 'right' },
+  eduYear: { width: 34, textAlign: 'right' },
+  colHead: { fontFamily: 'Helvetica-Bold', fontSize: 7, letterSpacing: 1.2, color: C.violet }, // like s.heading, smaller
 })
 
 function Photo({ src, size, dark }) {
@@ -53,6 +58,32 @@ function Section({ title, empty = false, dark, children }) {
     <View style={s.section}>
       <Text style={[s.heading, dark && { color: C.cyan }]}>{title.toUpperCase()}</Text>
       {empty ? <Text style={[s.empty, dark && { color: C.darkMuted }]}>Not added yet</Text> : children}
+    </View>
+  )
+}
+
+// Education as three columns: "Degree · School" | MARKS | YEAR. A missing value leaves its cell empty.
+function EducationTable({ items }) {
+  return (
+    <View>
+      <View style={[s.eduRow, { marginBottom: 2 }]}>
+        <View style={{ flex: 1 }} />
+        <Text style={[s.colHead, s.eduMarks]}>MARKS</Text>
+        <Text style={[s.colHead, s.eduYear]}>YEAR</Text>
+      </View>
+      {items.map((it, i) => {
+        const e = educationParts(it)
+        return (
+          <View key={i} style={s.eduRow} wrap={false}>
+            <View style={{ flex: 1, paddingRight: 8 }}>
+              <Text style={s.bold}>{e.left}</Text>
+              {it.description && <Text style={{ marginTop: 1 }}>{it.description}</Text>}
+            </View>
+            <Text style={s.eduMarks}>{e.marks}</Text>
+            <Text style={[s.eduYear, s.muted, s.small]}>{e.year}</Text>
+          </View>
+        )
+      })}
     </View>
   )
 }
@@ -111,7 +142,7 @@ function sectionBlocks(r, on, dark) {
     ),
     education: on.education && (
       <Section title="Education" empty={r.education.length === 0}>
-        {r.education.map((it, i) => <Entry key={i} item={it} />)}
+        <EducationTable items={r.education} />
       </Section>
     ),
     stats: on.stats && (
@@ -153,40 +184,133 @@ function sectionBlocks(r, on, dark) {
   }
 }
 
-// Template 1: white page, header on top, two columns. Matches the web preview.
+// Template 1 (Classic): ATS-friendly. One column, black text, no photo or colour, so resume
+// scanners read it in order. Sizes here match the Classic web preview (Resume.jsx, ClassicPaper).
+const a = StyleSheet.create({
+  page: { fontFamily: 'Helvetica', fontSize: 10, lineHeight: 1.35, color: '#000000', paddingHorizontal: 40, paddingVertical: 36 },
+  bold: { fontFamily: 'Helvetica-Bold' },
+  italic: { fontFamily: 'Helvetica-Oblique' },
+  name: { fontFamily: 'Helvetica-Bold', fontSize: 17, lineHeight: 1.2, textAlign: 'center' },
+  contact: { textAlign: 'center', marginTop: 3 },
+  link: { color: '#000000', textDecoration: 'none' },
+  section: { marginTop: 9 },
+  // Thin full-width line under each heading.
+  heading: { fontFamily: 'Helvetica-Bold', fontSize: 10.5, letterSpacing: 0.5, borderBottomWidth: 0.75, borderBottomColor: '#000000', paddingBottom: 1, marginBottom: 4 },
+  rowBetween: { flexDirection: 'row', justifyContent: 'space-between' },
+  entry: { marginBottom: 4 },
+  bullet: { flexDirection: 'row' },
+  skills: { flexDirection: 'row', flexWrap: 'wrap' },
+})
+
+const ClassicSection = ({ title, children }) => (
+  <View style={a.section}>
+    <Text style={a.heading} minPresenceAhead={30}>{title.toUpperCase()}</Text>
+    {children}
+  </View>
+)
+
+const Bullet = ({ children, style }) => (
+  <View style={[a.bullet, style]}>
+    <Text style={{ width: 11 }}>•</Text>
+    <Text style={{ flex: 1 }}>{children}</Text>
+  </View>
+)
+
 function Classic({ r, on }) {
-  const b = sectionBlocks(r, on, false)
   return (
-    // A4 portrait = 595 x 842 pt. No wrap={false} on Page: react-pdf then shrinks the page height
-    // to the content (it came out shorter than wide). One page is kept by the caps in PDF_LIMITS.
-    <Page size="A4" orientation="portrait" style={[s.page, s.classicPage]}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: C.line, paddingBottom: 12 }}>
-        <Photo src={r.photo} size={54} />
-        <View style={{ marginLeft: 14, flex: 1 }}>
-          <Text style={[s.bold, { fontSize: 20, lineHeight: 1.2 }]}>{r.name}</Text>
-          {r.headline && <Text style={[s.muted, { fontSize: 10.5, marginTop: 1 }]}>{r.headline}</Text>}
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', marginTop: 3 }}>
-            {r.email ? <Text style={s.muted}>{r.email}</Text> : <EmailBar />}
-            {r.links.map((l) => <Text key={l} style={s.muted}> · {l}</Text>)}
+    <Page size="A4" orientation="portrait" style={a.page}>
+      <Text style={a.name}>{r.name}</Text>
+      {r.contact.length > 0 && (
+        <Text style={a.contact}>
+          {r.contact.map(([text, href], i) => (
+            <Text key={text}>
+              {i > 0 && ' | '}
+              {href ? <Link src={href} style={a.link}>{text}</Link> : text}
+            </Text>
+          ))}
+        </Text>
+      )}
+      {r.summary && (
+        <ClassicSection title="Summary"><Text>{r.summary}</Text></ClassicSection>
+      )}
+      {on.education && r.education.length > 0 && (
+        <ClassicSection title="Education">
+          {r.education.map((e, i) => (
+            <View key={i} style={a.entry} wrap={false}>
+              <View style={a.rowBetween}>
+                <Text style={[a.bold, { flex: 1, paddingRight: 8 }]}>{e.degree}</Text>
+                <Text>{e.year}</Text>
+              </View>
+              {e.line && <Text>{e.line}</Text>}
+            </View>
+          ))}
+        </ClassicSection>
+      )}
+      {on.skills && r.skills.length > 0 && (
+        <ClassicSection title="Skills">
+          {/* Four bullets per row keeps the list short; it still reads left to right, row by row. */}
+          <View style={a.skills}>
+            {r.skills.map((sk) => <Bullet key={sk} style={{ width: '25%', paddingRight: 4 }}>{sk}</Bullet>)}
           </View>
-        </View>
-      </View>
-      {b.summary}
-      {b.highlights}
-      <View style={{ flexDirection: 'row' }}>
-        <View style={{ flex: 1, paddingRight: 20 }}>
-          {b.experience}
-          {b.projects}
-          {b.education}
-        </View>
-        <View style={{ width: '32%' }}>
-          {b.stats}
-          {b.skills}
-          {b.certifications}
-        </View>
-      </View>
+        </ClassicSection>
+      )}
+      {on.experience && r.experience.length > 0 && (
+        <ClassicSection title="Experience">
+          {r.experience.map((it, i) => (
+            <View key={i} style={a.entry} wrap={false}>
+              <View style={a.rowBetween}>
+                <Text style={[a.bold, { flex: 1, paddingRight: 8 }]}>{it.title}</Text>
+                <Text>{it.dates}</Text>
+              </View>
+              {it.org && <Text>{it.org}</Text>}
+              {it.bullets.map((b, j) => <Bullet key={j}>{b}</Bullet>)}
+            </View>
+          ))}
+        </ClassicSection>
+      )}
+      {on.projects && r.projects.length > 0 && (
+        <ClassicSection title="Projects">
+          {r.projects.map((p, i) => (
+            <View key={p.name} style={a.entry} wrap={false}>
+              <Text style={a.bold}>{i + 1}. {p.name}</Text>
+              {p.tech && <Text style={a.italic}>Tech Stack: {p.tech}</Text>}
+              {p.description && <Text>{p.description}</Text>}
+            </View>
+          ))}
+        </ClassicSection>
+      )}
+      {on.stats && r.stats.length > 0 && (
+        <ClassicSection title="Coding Stats">
+          {r.stats.map((st) => <Bullet key={st}>{st}</Bullet>)}
+        </ClassicSection>
+      )}
+      {on.certifications && r.certs.length > 0 && (
+        <ClassicSection title="Certifications">
+          {r.certs.map((c, i) => <Bullet key={i}>{c}</Bullet>)}
+        </ClassicSection>
+      )}
     </Page>
   )
+}
+
+// Count pages in a finished PDF file. Every page object contains "/Type /Page" (the page list says "/Pages").
+const countPages = (bytes) => (new TextDecoder('latin1').decode(bytes).match(/\/Type\s*\/Page(?!s)/g) || []).length
+
+const classicDoc = (r, sections) => (
+  <Document title={`${r.name} – Resume`} author={r.name}>
+    <Classic r={r} on={sections} />
+  </Document>
+)
+
+// Build the Classic PDF at the lowest fit level that fits one A4 page: level 0 = full text.
+// render(doc) turns a document into PDF bytes; it is passed in so the Node check script can use its own.
+// If even the last level overflows, that last level is returned anyway.
+export async function fitClassic(data, sections, render) {
+  for (let level = 0; ; level++) {
+    const doc = classicDoc(buildClassic(data, level), sections)
+    const bytes = await render(doc)
+    if (countPages(bytes) <= 1 || level === CLASSIC_LEVELS.length - 1) return { bytes, level }
+  }
 }
 
 // Template 2: dark sidebar with the brand gradient bar, white main column.
@@ -251,15 +375,24 @@ async function loadPhoto(url) {
 }
 
 export async function downloadResumePdf(data, template, sections) {
-  const r = buildResume(data, PDF_LIMITS)
-  r.photo = r.photo ? await loadPhoto(r.photo) : null
-  const Template = template === 'modern' ? Modern : Classic
-  const doc = (
-    <Document title={`${r.name} – Resume`} author={r.name}>
-      <Template r={r} on={sections} />
-    </Document>
-  )
-  const blob = await pdf(doc).toBlob()
+  let blob
+  let r
+  if (template === 'modern') {
+    r = buildResume(data, PDF_LIMITS)
+    r.photo = r.photo ? await loadPhoto(r.photo) : null
+    const doc = (
+      <Document title={`${r.name} – Resume`} author={r.name}>
+        <Modern r={r} on={sections} />
+      </Document>
+    )
+    blob = await pdf(doc).toBlob()
+  } else {
+    // Classic has no photo. Try full text first, shorten only if it doesn't fit one page.
+    const toBytes = async (doc) => new Uint8Array(await (await pdf(doc).toBlob()).arrayBuffer())
+    const { bytes } = await fitClassic(data, sections, toBytes)
+    blob = new Blob([bytes], { type: 'application/pdf' })
+    r = { name: data.name || 'Your name' } // only used for the file name below
+  }
   // Trigger the browser download with a temporary link.
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
