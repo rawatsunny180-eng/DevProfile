@@ -3,7 +3,7 @@
 // and styles are plain JS objects (sizes in points; an A4 page is 595 x 842 pt).
 // Resume.jsx imports this file only when "Download PDF" is clicked, so the big library isn't in the main bundle.
 import { Defs, Document, Font, Image, LinearGradient, Link, Page, Path, Rect, Stop, StyleSheet, Svg, Text, View, pdf } from '@react-pdf/renderer'
-import { CLASSIC_LEVELS, PDF_LIMITS, buildClassic, buildResume, dateRange, educationParts, month } from '../lib/resumeData'
+import { CLASSIC_LEVELS, MODERN_LEVELS, buildClassic, buildResume, dateRange, educationParts, month } from '../lib/resumeData'
 
 // Don't split words with hyphens at line ends.
 Font.registerHyphenationCallback((word) => [word])
@@ -14,7 +14,7 @@ const C = {
 }
 const USER_ICON = 'M20 21a8 8 0 0 0-16 0M12 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10z'
 
-// Fixed sizes (no auto-fit like the preview). Together with PDF_LIMITS this keeps the content on one page.
+// Fixed sizes. Text is shortened (fit levels in resumeData.js) only when a page would overflow.
 const s = StyleSheet.create({
   page: { fontFamily: 'Helvetica', fontSize: 9.5, lineHeight: 1.4, color: C.text },
   classicPage: { paddingHorizontal: 40, paddingVertical: 36 },
@@ -24,7 +24,6 @@ const s = StyleSheet.create({
   small: { fontSize: 8.5 },
   section: { marginTop: 12 },
   heading: { fontFamily: 'Helvetica-Bold', fontSize: 8, letterSpacing: 1.2, color: C.violet, marginBottom: 5 },
-  empty: { fontFamily: 'Helvetica-Oblique', color: C.faint },
   entry: { marginBottom: 7 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between' },
   bullet: { flexDirection: 'row', marginBottom: 2 },
@@ -53,11 +52,11 @@ function Photo({ src, size, dark }) {
 // Grey bar where the email goes for guests.
 const EmailBar = ({ dark }) => <View style={{ width: 110, height: 7, borderRadius: 4, backgroundColor: dark ? C.darkChip : '#ECEEF3', marginVertical: 3 }} />
 
-function Section({ title, empty = false, dark, children }) {
+function Section({ title, dark, children }) {
   return (
     <View style={s.section}>
       <Text style={[s.heading, dark && { color: C.cyan }]}>{title.toUpperCase()}</Text>
-      {empty ? <Text style={[s.empty, dark && { color: C.darkMuted }]}>Not added yet</Text> : children}
+      {children}
     </View>
   )
 }
@@ -102,7 +101,7 @@ function Entry({ item }) {
 }
 
 // One object per section so both templates can place them wherever they want.
-// Sections that are switched off are null; Highlights and Certifications also hide when empty.
+// Sections that are switched off or have no content are null (not rendered).
 function sectionBlocks(r, on, dark) {
   const ink = dark ? { color: '#FFFFFF' } : null
   const mute = dark ? { color: C.darkMuted } : s.muted
@@ -122,13 +121,13 @@ function sectionBlocks(r, on, dark) {
         ))}
       </Section>
     ),
-    experience: on.experience && (
-      <Section title="Experience" empty={r.experience.length === 0}>
+    experience: on.experience && r.experience.length > 0 && (
+      <Section title="Experience">
         {r.experience.map((it, i) => <Entry key={i} item={it} />)}
       </Section>
     ),
-    projects: on.projects && (
-      <Section title="Projects" empty={r.projects.length === 0}>
+    projects: on.projects && r.projects.length > 0 && (
+      <Section title="Projects">
         {r.projects.map((p) => (
           <View key={p.name} style={s.entry} wrap={false}>
             <Text style={s.bold}>
@@ -140,13 +139,13 @@ function sectionBlocks(r, on, dark) {
         ))}
       </Section>
     ),
-    education: on.education && (
-      <Section title="Education" empty={r.education.length === 0}>
+    education: on.education && r.education.length > 0 && (
+      <Section title="Education">
         <EducationTable items={r.education} />
       </Section>
     ),
-    stats: on.stats && (
-      <Section title="Coding stats" empty={r.stats.length === 0} dark={dark}>
+    stats: on.stats && r.stats.length > 0 && (
+      <Section title="Coding stats" dark={dark}>
         {r.stats.map((st) => (
           <View key={st.id} style={s.entry} wrap={false}>
             <Text style={[s.bold, ink]}>
@@ -162,8 +161,8 @@ function sectionBlocks(r, on, dark) {
         ))}
       </Section>
     ),
-    skills: on.skills && (
-      <Section title="Skills" empty={r.skills.length === 0} dark={dark}>
+    skills: on.skills && r.skills.length > 0 && (
+      <Section title="Skills" dark={dark}>
         <View style={s.chips}>
           {r.skills.map((sk) => (
             <Text key={sk} style={[s.chip, { backgroundColor: dark ? C.darkChip : C.chip }, dark && { color: C.darkText }]}>{sk}</Text>
@@ -319,9 +318,9 @@ function Modern({ r, on }) {
   const main = sectionBlocks(r, on, false)
   return (
     <Page size="A4" orientation="portrait" style={[s.page, s.modernPage]}>
-      {/* Absolutely positioned from top 0 to bottom 0: the dark sidebar always covers the full
-          page height, however short its content is. The main column leaves room for it with marginLeft. */}
-      <View style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: '34%', backgroundColor: C.dark, color: C.darkText }}>
+      {/* Background only: absolutely positioned from top 0 to bottom 0, so the dark sidebar colour
+          covers the full page height however short its content is. */}
+      <View style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: '34%', backgroundColor: C.dark }}>
         <Svg width="100%" height={5}>
           <Defs>
             <LinearGradient id="brand" x1="0" y1="0" x2="1" y2="0">
@@ -331,20 +330,22 @@ function Modern({ r, on }) {
           </Defs>
           <Rect x="0" y="0" width="100%" height="5" fill="url(#brand)" />
         </Svg>
-        <View style={{ paddingHorizontal: 22, paddingTop: 26 }}>
-          <Photo src={r.photo} size={64} dark />
-          <Text style={[s.bold, { color: '#FFFFFF', fontSize: 17, lineHeight: 1.2, marginTop: 12 }]}>{r.name}</Text>
-          {r.headline && <Text style={{ fontSize: 10.5, color: C.darkText, marginTop: 2 }}>{r.headline}</Text>}
-          <View style={{ marginTop: 6 }}>
-            {r.email ? <Text style={[s.small, { color: C.darkText }]}>{r.email}</Text> : <EmailBar dark />}
-            {r.links.map((l) => <Text key={l} style={[s.small, { color: C.darkMuted }]}>{l}</Text>)}
-          </View>
-          {side.stats}
-          {side.skills}
-          {side.certifications}
-        </View>
       </View>
-      <View style={{ flex: 1, marginLeft: '34%', paddingHorizontal: 28, paddingTop: 24, paddingBottom: 30 }}>
+      {/* Sidebar content in normal flow (not absolute), so if it gets too tall it makes a second
+          page, which fitModern notices and fixes by shortening. */}
+      <View style={{ width: '34%', color: C.darkText, paddingHorizontal: 22, paddingTop: 31, paddingBottom: 30 }}>
+        <Photo src={r.photo} size={64} dark />
+        <Text style={[s.bold, { color: '#FFFFFF', fontSize: 17, lineHeight: 1.2, marginTop: 12 }]}>{r.name}</Text>
+        {r.headline && <Text style={{ fontSize: 10.5, color: C.darkText, marginTop: 2 }}>{r.headline}</Text>}
+        <View style={{ marginTop: 6 }}>
+          {r.email ? <Text style={[s.small, { color: C.darkText }]}>{r.email}</Text> : <EmailBar dark />}
+          {r.links.map((l) => <Text key={l} style={[s.small, { color: C.darkMuted }]}>{l}</Text>)}
+        </View>
+        {side.stats}
+        {side.skills}
+        {side.certifications}
+      </View>
+      <View style={{ flex: 1, paddingHorizontal: 28, paddingTop: 24, paddingBottom: 30 }}>
         {main.summary}
         {main.highlights}
         {main.experience}
@@ -374,25 +375,32 @@ async function loadPhoto(url) {
   }
 }
 
-export async function downloadResumePdf(data, template, sections) {
-  let blob
-  let r
-  if (template === 'modern') {
-    r = buildResume(data, PDF_LIMITS)
-    r.photo = r.photo ? await loadPhoto(r.photo) : null
+// Modern version of fitClassic: lowest fit level whose PDF is one page. photo = data URL or null.
+export async function fitModern(data, sections, photo, render) {
+  for (let level = 0; ; level++) {
+    const r = { ...buildResume(data, level), photo }
     const doc = (
       <Document title={`${r.name} – Resume`} author={r.name}>
         <Modern r={r} on={sections} />
       </Document>
     )
-    blob = await pdf(doc).toBlob()
-  } else {
-    // Classic has no photo. Try full text first, shorten only if it doesn't fit one page.
-    const toBytes = async (doc) => new Uint8Array(await (await pdf(doc).toBlob()).arrayBuffer())
-    const { bytes } = await fitClassic(data, sections, toBytes)
-    blob = new Blob([bytes], { type: 'application/pdf' })
-    r = { name: data.name || 'Your name' } // only used for the file name below
+    const bytes = await render(doc)
+    if (countPages(bytes) <= 1 || level === MODERN_LEVELS.length - 1) return { bytes, level }
   }
+}
+
+export async function downloadResumePdf(data, template, sections) {
+  // Both templates: try full text first, shorten only if it doesn't fit one page.
+  const toBytes = async (doc) => new Uint8Array(await (await pdf(doc).toBlob()).arrayBuffer())
+  let bytes
+  if (template === 'modern') {
+    const photo = data.photoUrl ? await loadPhoto(data.photoUrl) : null // loaded once, reused for every try
+    ;({ bytes } = await fitModern(data, sections, photo, toBytes))
+  } else {
+    ;({ bytes } = await fitClassic(data, sections, toBytes)) // Classic has no photo
+  }
+  const blob = new Blob([bytes], { type: 'application/pdf' })
+  const r = { name: data.name || 'Your name' } // only used for the file name below
   // Trigger the browser download with a temporary link.
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')

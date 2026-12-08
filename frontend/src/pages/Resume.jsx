@@ -6,7 +6,7 @@ import Skeleton from '../components/Skeleton'
 import { useToast } from '../components/Toast'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/AuthContext'
-import { ALL_SECTIONS_ON, CLASSIC_LEVELS, PLATFORM_NAMES, SECTIONS, buildClassic, buildResume, dateRange, educationParts, month } from '../lib/resumeData'
+import { ALL_SECTIONS_ON, CLASSIC_LEVELS, MODERN_LEVELS, PLATFORM_NAMES, SECTIONS, buildClassic, buildResume, dateRange, educationParts, month } from '../lib/resumeData'
 
 // The input page saves the request here; we cache the result so a refresh doesn't generate (and save) again.
 export const REQUEST_KEY = 'devprofile_resume_request'
@@ -310,26 +310,34 @@ function PaperSkeleton() {
 // Auto-fit limits for the paper font, in cqw (1% of the paper width). On a 210mm A4 page,
 // 1.75cqw = 10.5pt (readable max) and 1.0cqw = 6pt (smallest we shrink to before clipping).
 const MIN_FONT = 1.0
-const MAX_FONT = 1.75
+// Modern PDF body text is 9.5pt; on a 595pt-wide page that is 1.6cqw. Everything inside uses em.
+const MODERN_FONT = (9.5 / 595) * 100
 
-// The paper. Font size is tied to the paper's width (cqw = 1% of the container width) and
-// everything inside uses "em", so the whole page scales like a picture and always stays one A4 page.
 // Modern template preview. (Classic has its own ClassicPaper below.)
+// Font size is tied to the paper's width (cqw = 1% of the container width) and everything inside
+// uses "em", so the whole page scales like a picture and always stays one A4 page.
 function Paper({ data, sections }) {
   const paperRef = useRef(null)
   const contentRef = useRef(null)
+  // Same fit rules as ClassicPaper: the level belongs to one data/sections pair and restarts at 0 (full text).
+  const [fit, setFit] = useState({ data, sections, level: 0 })
+  const level = fit.data === data && fit.sections === sections ? fit.level : 0
+  const last = MODERN_LEVELS.length - 1
 
-  // Auto-fit: binary-search the largest font size whose content still fits the fixed A4 height.
-  // Short resumes grow (up to MAX_FONT) to fill the page; long ones shrink so nothing is cut off.
-  // useLayoutEffect runs before the browser paints, so the user never sees the wrong size.
+  // Full text at the PDF's font size first. If it overflows, step to the next fit level (shorter text).
+  // Only if the last level still overflows does the font shrink.
+  // useLayoutEffect runs before the browser paints, so the user never sees the overflowing version.
   useLayoutEffect(() => {
     const paper = paperRef.current
     const content = contentRef.current
-    const fit = () => {
+    const check = () => {
       const cs = getComputedStyle(paper)
       const available = paper.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)
+      paper.style.fontSize = `${MODERN_FONT}cqw`
+      if (content.offsetHeight <= available) return
+      if (level < last) return setFit({ data, sections, level: level + 1 }) // re-renders with shorter text
       let lo = MIN_FONT
-      let hi = MAX_FONT
+      let hi = MODERN_FONT
       for (let i = 0; i < 10; i++) {
         const mid = (lo + hi) / 2
         paper.style.fontSize = `${mid}cqw`
@@ -338,15 +346,15 @@ function Paper({ data, sections }) {
       }
       paper.style.fontSize = `${lo}cqw`
     }
-    fit()
-    // Re-fit when the paper is resized or when web fonts finish loading (they change text width).
-    const observer = new ResizeObserver(fit)
+    check()
+    // Re-check when the paper is resized or when web fonts finish loading (they change text width).
+    const observer = new ResizeObserver(check)
     observer.observe(paper)
-    document.fonts?.ready.then(fit)
+    document.fonts?.ready.then(check)
     return () => observer.disconnect()
-  }, [data, sections]) // section toggles change the content height too
+  }, [data, sections, level, last])
 
-  const r = buildResume(data)
+  const r = buildResume(data, level)
   const side = sideBlocks(r, sections, true)
   const main = {
     summary: r.summary && (
@@ -361,26 +369,26 @@ function Paper({ data, sections }) {
         </ul>
       </PaperSection>
     ),
-    experience: sections.experience && (
-      <PaperSection title="Experience" empty={r.experience.length === 0}>
+    experience: sections.experience && r.experience.length > 0 && (
+      <PaperSection title="Experience">
         {r.experience.map((it, i) => <Entry key={i} item={it} />)}
       </PaperSection>
     ),
-    projects: sections.projects && (
-      <PaperSection title="Projects" empty={r.projects.length === 0}>
+    projects: sections.projects && r.projects.length > 0 && (
+      <PaperSection title="Projects">
         {r.projects.map((p) => (
           <div key={p.name} className="mb-[0.7em]">
             <p className="font-semibold text-[#11141c]">
               {p.name}
               <span className="font-normal text-[#5a6072]">{[p.language, p.stars > 0 && `★ ${p.stars}`].filter(Boolean).map((x) => ` · ${x}`)}</span>
             </p>
-            {p.description && <p className="line-clamp-2 text-[#3d4252]">{p.description}</p>}
+            {p.description && <p className="text-[#3d4252]">{p.description}</p>}
           </div>
         ))}
       </PaperSection>
     ),
-    education: sections.education && (
-      <PaperSection title="Education" empty={r.education.length === 0}>
+    education: sections.education && r.education.length > 0 && (
+      <PaperSection title="Education">
         <EducationTable items={r.education} />
       </PaperSection>
     ),
@@ -554,13 +562,13 @@ function PhotoOrPlaceholder({ photo, dark = false }) {
 // Stats, skills and certifications: right column in Classic, dark sidebar in Modern.
 function sideBlocks(r, sections, dark) {
   return {
-    stats: sections.stats && (
-      <PaperSection title="Coding stats" empty={r.stats.length === 0} dark={dark}>
+    stats: sections.stats && r.stats.length > 0 && (
+      <PaperSection title="Coding stats" dark={dark}>
         {r.stats.map((st) => <StatBlock key={st.id} st={st} dark={dark} />)}
       </PaperSection>
     ),
-    skills: sections.skills && (
-      <PaperSection title="Skills" empty={r.skills.length === 0} dark={dark}>
+    skills: sections.skills && r.skills.length > 0 && (
+      <PaperSection title="Skills" dark={dark}>
         <div className="flex flex-wrap gap-[0.4em]">
           {r.skills.map((sk) => <span key={sk} className={`rounded-full px-[0.7em] py-[0.15em] text-[0.9em] ${dark ? 'bg-[#232838] text-[#c9cedb]' : 'bg-[#f0f1f5]'}`}>{sk}</span>)}
         </div>
@@ -579,12 +587,12 @@ function sideBlocks(r, sections, dark) {
   }
 }
 
-// Empty sections show a short "Not added yet" line instead of disappearing.
-function PaperSection({ title, empty = false, dark = false, children }) {
+// Sections with no content are not rendered at all, so there is no empty state here.
+function PaperSection({ title, dark = false, children }) {
   return (
     <section className="mt-[1.3em]">
       <h3 className={`mb-[0.5em] text-[0.85em] font-bold uppercase tracking-[0.12em] ${dark ? 'text-[#22d3ee]' : 'text-[#6d28d9]'}`}>{title}</h3>
-      {empty ? <p className={`italic ${dark ? 'text-[#8d95aa]' : 'text-[#8a90a0]'}`}>Not added yet</p> : children}
+      {children}
     </section>
   )
 }
@@ -605,7 +613,7 @@ function EducationTable({ items }) {
           <Fragment key={i}>
             <div className="min-w-0">
               <p className="font-semibold text-[#11141c]">{e.left}</p>
-              {it.description && <p className="mt-[0.2em] line-clamp-3 whitespace-pre-line text-[#3d4252]">{it.description}</p>}
+              {it.description && <p className="mt-[0.2em] whitespace-pre-line text-[#3d4252]">{it.description}</p>}
             </div>
             <p className="text-right text-[#3d4252]">{e.marks}</p>
             <p className="text-right text-[0.9em] text-[#5a6072]">{e.year}</p>
@@ -626,7 +634,7 @@ function Entry({ item }) {
       {(item.organization || item.location) && (
         <p className="text-[0.95em] text-[#5a6072]">{[item.organization, item.location].filter(Boolean).join(' · ')}</p>
       )}
-      {item.description && <p className="mt-[0.2em] line-clamp-3 whitespace-pre-line text-[#3d4252]">{item.description}</p>}
+      {item.description && <p className="mt-[0.2em] whitespace-pre-line text-[#3d4252]">{item.description}</p>}
     </div>
   )
 }

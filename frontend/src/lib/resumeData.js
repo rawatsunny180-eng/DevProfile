@@ -42,17 +42,6 @@ export const SECTIONS = [
 ]
 export const ALL_SECTIONS_ON = Object.fromEntries(SECTIONS.map(([k]) => [k, true]))
 
-// How many entries of each list to show. The preview can shrink its font, so it allows more.
-export const PREVIEW_LIMITS = { experience: 4, education: 3, certs: 4, projects: 3, skills: 16, bullets: 4, text: 0, projectText: 0, summary: 0, headline: 0 }
-// The PDF uses fixed font sizes, so lists and long text are capped tighter to always fit one A4 page.
-export const PDF_LIMITS = { experience: 3, education: 3, certs: 3, projects: 2, skills: 14, bullets: 3, text: 140, projectText: 120, summary: 200, headline: 80 }
-
-// Cut long text at a word boundary and add "…". max = 0 means no cut.
-const clip = (s, max) => {
-  if (!s || !max || s.length <= max) return s
-  return s.slice(0, s.lastIndexOf(' ', max) > 0 ? s.lastIndexOf(' ', max) : max).trimEnd() + '…'
-}
-
 // Label/value rows for one platform's stats block.
 const statRows = (id, p) => {
   const c = p.competitive
@@ -62,28 +51,34 @@ const statRows = (id, p) => {
   return rows.filter(([, v]) => v != null && v !== false && v !== '')
 }
 
-export function buildResume(data, limits = PREVIEW_LIMITS) {
+// Everything the Modern template shows, at one fit level (MODERN_LEVELS below). Level 0 = full text.
+// Higher levels are used only when the page overflows.
+export function buildResume(data, level = 0) {
+  const L = MODERN_LEVELS[Math.min(level, MODERN_LEVELS.length - 1)]
   const platforms = data.platforms || {}
   const items = data.items || []
   const byType = (t) => items.filter((it) => it.type === t)
-  const withText = (it) => ({ ...it, description: clip(it.description, limits.text) })
+  const short = (s) => shorten(s, L.sent, L.chars)
+  // Multi-line descriptions: keep up to L.bullets lines and shorten each line at sentence ends.
+  const lines = (s) => (s || '').split('\n').map((l) => l.trim()).filter(Boolean).slice(0, L.bullets).map(short).join('\n') || null
+  const withText = (it) => ({ ...it, description: lines(it.description) })
 
   return {
     name: data.name || Object.values(platforms).find((p) => p.name)?.name || 'Your name',
     email: data.email || null, // null for guests: show a placeholder
     photo: data.photoUrl || null,
     // From the Profile page; null for guests or when blank, so nothing is shown.
-    headline: clip(data.headline?.trim(), limits.headline) || null,
-    summary: clip(data.summary?.trim(), limits.summary) || null,
+    headline: short(data.headline?.trim()) || null,
+    summary: shorten(data.summary?.trim(), L.sent + 1, L.chars * 1.5) || null,
     links: Object.entries(platforms).map(([id, p]) => PROFILE_URLS[id]?.(p.username)).filter(Boolean),
-    bullets: (data.bullets || []).slice(0, limits.bullets).map((b) => clip(b, limits.text)),
-    experience: byType('EXPERIENCE').slice(0, limits.experience).map(withText),
-    education: byType('EDUCATION').slice(0, limits.education).map(withText),
-    certs: byType('CERTIFICATION').slice(0, limits.certs),
-    // Project descriptions get their own, shorter PDF limit (120) so the section stays compact.
-    projects: (platforms.github?.projects || []).slice(0, limits.projects).map((p) => ({ ...p, description: clip(p.description, limits.projectText) })),
+    bullets: (data.bullets || []).slice(0, L.bullets).map(short),
+    experience: byType('EXPERIENCE').slice(0, L.experience).map(withText),
+    education: byType('EDUCATION').slice(0, L.education).map(withText),
+    certs: byType('CERTIFICATION').slice(0, L.certs),
+    // GitHub descriptions are cleaned (no emojis or links) before shortening.
+    projects: (platforms.github?.projects || []).slice(0, L.projects).map((p) => ({ ...p, description: short(cleanText(p.description)) || null })),
     // Skills: LinkedIn skills first, then languages from GitHub, without duplicates.
-    skills: [...new Set([...byType('SKILL').map((s) => s.title), ...Object.values(platforms).flatMap((p) => p.topLanguages || [])])].slice(0, limits.skills),
+    skills: [...new Set([...byType('SKILL').map((s) => s.title), ...Object.values(platforms).flatMap((p) => p.topLanguages || [])])].slice(0, L.skills),
     stats: Object.entries(platforms).map(([id, p]) => ({ id, label: PLATFORM_NAMES[id] || id, username: p.username, rows: statRows(id, p) })),
   }
 }
@@ -122,7 +117,7 @@ export const shorten = (s, sentences, chars) => {
   return `${parts[0].slice(0, cut > 0 ? cut : chars).replace(/[\s,;:–-]+$/, '')}…`
 }
 
-// Fit levels: level 0 shows everything in full. Each next level is used only when the page
+// Fit levels (used by Classic and Modern): level 0 shows everything in full. Each next level is used only when the page
 // still overflows, and shortens text (by sentences) and lists a bit more.
 // sent/chars = per text block, bullets = per job, others = how many entries.
 export const CLASSIC_LEVELS = [
@@ -132,6 +127,14 @@ export const CLASSIC_LEVELS = [
   { sent: 1, chars: 160, bullets: 3, experience: 3, education: 3, projects: 2, certs: 3, skills: 14 },
   { sent: 1, chars: 120, bullets: 2, experience: 3, education: 2, projects: 2, certs: 3, skills: 12 },
   { sent: 1, chars: 90, bullets: 2, experience: 2, education: 2, projects: 2, certs: 2, skills: 10 },
+]
+
+// Modern uses the same levels plus two last ones of its own: its narrow sidebar holds the skills,
+// stats and certifications, so with very long lists it needs fewer entries.
+export const MODERN_LEVELS = [
+  ...CLASSIC_LEVELS,
+  { sent: 1, chars: 80, bullets: 1, experience: 2, education: 2, projects: 2, certs: 2, skills: 8 },
+  { sent: 1, chars: 70, bullets: 1, experience: 2, education: 1, projects: 1, certs: 1, skills: 6 },
 ]
 
 // "8.2" -> "CGPA: 8.2". Anything else ("86%", "CGPA 8.2") is shown as typed.
