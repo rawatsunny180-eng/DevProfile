@@ -28,3 +28,5 @@ app:
   jwt-expiry-hours: ${JWT_EXPIRY_HOURS:168} # 7 days
   # Step 5: optional. Without it GitHub allows 60 requests/hour and streaks are approximate.
   github-token: ${GITHUB_TOKEN:}
+  # Deployment: the frontend's URL, allowed by CORS. Empty locally (same-site through the proxy).
+  frontend-url: ${FRONTEND_URL:}

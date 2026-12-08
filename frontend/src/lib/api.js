@@ -1,6 +1,10 @@
 // Small fetch wrapper for the backend. Adds the saved JWT and handles 401 (signed out / expired token).
 const TOKEN_KEY = 'devprofile_token'
 
+// Backend base URL, fixed at build time. On Render set VITE_API_URL=https://<backend>.onrender.com/api.
+// Locally it is empty, so calls go to /api and the Vite dev proxy (or nginx in Docker) forwards them.
+export const API_BASE = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '')
+
 export const getToken = () => localStorage.getItem(TOKEN_KEY)
 export const setToken = (t) => localStorage.setItem(TOKEN_KEY, t)
 export const clearToken = () => localStorage.removeItem(TOKEN_KEY)
@@ -27,7 +31,7 @@ export async function api(path, { method = 'GET', body, headers = {}, quiet401 =
   const isForm = body instanceof FormData // file uploads: let the browser set Content-Type
   let res
   try {
-    res = await fetch(`/api${path}`, {
+    res = await fetch(`${API_BASE}${path}`, {
       method,
       headers: {
         ...(body && !isForm ? { 'Content-Type': 'application/json' } : {}),

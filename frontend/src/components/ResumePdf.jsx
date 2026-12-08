@@ -4,6 +4,7 @@
 // Resume.jsx imports this file only when "Download PDF" is clicked, so the big library isn't in the main bundle.
 import { Defs, Document, Font, Image, LinearGradient, Link, Page, Path, Rect, Stop, StyleSheet, Svg, Text, View, pdf } from '@react-pdf/renderer'
 import { CLASSIC_LEVELS, MODERN_LEVELS, buildClassic, buildResume, dateRange, educationParts, month } from '../lib/resumeData'
+import { API_BASE } from '../lib/api'
 
 // Don't split words with hyphens at line ends.
 Font.registerHyphenationCallback((word) => [word])
@@ -392,7 +393,7 @@ function Modern({ r, on }) {
 // react-pdf can't draw), return null so the PDF shows the placeholder instead of failing.
 async function loadPhoto(url) {
   try {
-    const res = await fetch(`/api/photo?url=${encodeURIComponent(url)}`, { signal: AbortSignal.timeout(8000) })
+    const res = await fetch(`${API_BASE}/photo?url=${encodeURIComponent(url)}`, { signal: AbortSignal.timeout(8000) })
     const blob = await res.blob()
     if (!res.ok || !['image/jpeg', 'image/png'].includes(blob.type)) return null
     return await new Promise((resolve) => {
