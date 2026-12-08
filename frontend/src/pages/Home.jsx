@@ -12,7 +12,7 @@ import { REQUEST_KEY } from './Resume'
 
 const STORAGE_KEY = 'devprofile_usernames'
 const EMPTY = { githubUsername: '', leetcodeUsername: '', codeforcesHandle: '' }
-const TYPES = { EXPERIENCE: 'Experience', EDUCATION: 'Education', CERTIFICATION: 'Certification', SKILL: 'Skill' }
+const TYPES = { EXPERIENCE: 'Experience', EDUCATION: 'Education', CERTIFICATION: 'Certification', ACHIEVEMENT: 'Achievement', SKILL: 'Skill' }
 
 const loadSaved = () => {
   try {

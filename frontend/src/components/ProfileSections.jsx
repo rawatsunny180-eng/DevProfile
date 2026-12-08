@@ -35,6 +35,7 @@ const TIMELINES = [
   { type: 'EXPERIENCE', title: 'Experience', item: 'role', titleLabel: 'Job title', org: 'Company', titlePh: 'Backend Engineer Intern', orgPh: 'Razorpay' },
   { type: 'EDUCATION', title: 'Education', item: 'education', titleLabel: 'Degree', org: 'School', titlePh: 'B.Tech, Computer Science', orgPh: 'IIT Delhi' },
   { type: 'CERTIFICATION', title: 'Certifications', item: 'certification', titleLabel: 'Certificate', org: 'Issuer', titlePh: 'AWS Cloud Practitioner', orgPh: 'Amazon Web Services' },
+  { type: 'ACHIEVEMENT', title: 'Achievements', item: 'achievement', titleLabel: 'Title', org: 'Organization or event', titlePh: 'Winner, Smart India Hackathon', orgPh: 'Ministry of Education' },
 ]
 
 // Items with the same sortOrder keep their creation order (lower id first).
@@ -262,10 +263,11 @@ function PageSkeleton() {
   )
 }
 
-// Add/edit form for experience, education and certifications.
+// Add/edit form for experience, education, certifications and achievements.
 function ItemForm({ config, initial, onSave, onCancel }) {
   const [f, setF] = useState({ title: '', organization: '', location: '', startDate: '', endDate: '', description: '', grade: '', ...initial })
   const edu = config.type === 'EDUCATION' // education: no Start field, plus a Grade field
+  const ach = config.type === 'ACHIEVEMENT' // achievement: one month/year date (kept in startDate), no location
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const set = (key) => (e) => setF((x) => ({ ...x, [key]: e.target.value }))
@@ -274,7 +276,7 @@ function ItemForm({ config, initial, onSave, onCancel }) {
     e.preventDefault()
     if (!f.title.trim()) return setError(`${config.titleLabel} is required`)
     // Skipped for education: an imported start date may be stored but is hidden, so the error would be confusing.
-    if (!edu && f.startDate && f.endDate && f.endDate < f.startDate) return setError('End date is before start date')
+    if (!edu && !ach && f.startDate && f.endDate && f.endDate < f.startDate) return setError('End date is before start date')
     setBusy(true)
     try {
       await onSave({ ...f, title: f.title.trim() })
@@ -289,7 +291,10 @@ function ItemForm({ config, initial, onSave, onCancel }) {
       <div className="grid gap-4 sm:grid-cols-2">
         <Input label={config.titleLabel} value={f.title} onChange={set('title')} maxLength={255} placeholder={config.titlePh} autoFocus />
         <Input label={config.org} value={f.organization || ''} onChange={set('organization')} maxLength={255} placeholder={config.orgPh} />
-        {edu ? (
+        {ach ? (
+          // type="month" gives "2024-03"; the backend wants a full date, so the 1st of the month is saved.
+          <Input label="Date" type="month" value={f.startDate?.slice(0, 7) || ''} onChange={(e) => setF((x) => ({ ...x, startDate: e.target.value ? `${e.target.value}-01` : '' }))} />
+        ) : edu ? (
           <>
             <div className="grid grid-cols-2 gap-3">
               <Input label="Location" value={f.location || ''} onChange={set('location')} maxLength={255} placeholder="Remote" />
@@ -308,7 +313,7 @@ function ItemForm({ config, initial, onSave, onCancel }) {
         )}
         <Textarea label="Description" className="sm:col-span-2" rows={3} value={f.description || ''} onChange={set('description')} maxLength={5000} placeholder="What you did and the impact, one point per line." />
       </div>
-      <p className="mt-2 text-xs text-muted">Leave End empty if it is ongoing.</p>
+      {!ach && <p className="mt-2 text-xs text-muted">Leave End empty if it is ongoing.</p>}
       {error && <p className="mt-2 text-xs text-hard">{error}</p>}
       <div className="mt-4 flex justify-end gap-2">
         <Button variant="ghost" onClick={onCancel}>Cancel</Button>
@@ -374,7 +379,9 @@ function TimelineSection({ config, items, onAdd, onUpdate, onDelete, onMove, del
                       <p className="text-sm text-muted">{[item.organization, item.location, item.grade].filter(Boolean).join(' · ')}</p>
                     )}
                     {/* Education shows only End, since its Start field is hidden. */}
-                    {item.type === 'EDUCATION' ? item.endDate && (
+                    {item.type === 'ACHIEVEMENT' ? item.startDate && (
+                      <p className="mt-0.5 font-mono text-xs text-muted">{monthYear(item.startDate)}</p>
+                    ) : item.type === 'EDUCATION' ? item.endDate && (
                       <p className="mt-0.5 font-mono text-xs text-muted">{monthYear(item.endDate)}</p>
                     ) : (item.startDate || item.endDate) && (
                       <p className="mt-0.5 font-mono text-xs text-muted">

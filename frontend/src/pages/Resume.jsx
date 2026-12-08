@@ -416,6 +416,7 @@ function Paper({ data, sections }) {
             {side.stats}
             {side.skills}
             {side.certifications}
+            {side.achievements}
           </div>
           <div className="min-w-0 px-[2.6em]">
             {main.summary}
@@ -543,6 +544,15 @@ function ClassicPaper({ data, sections }) {
           )}
           {sections.stats && r.stats.length > 0 && <Section title="Coding Stats"><Bullets list={r.stats} /></Section>}
           {sections.certifications && r.certs.length > 0 && <Section title="Certifications"><Bullets list={r.certs} /></Section>}
+          {sections.achievements && r.achievements.length > 0 && (
+            <Section title="Achievements">
+              <ul className="list-disc pl-[1.1em]">
+                {r.achievements.map((a, i) => (
+                  <li key={i}>{a.line}{a.description && <span className="block">{a.description}</span>}</li>
+                ))}
+              </ul>
+            </Section>
+          )}
         </div>
       </article>
     </div>
@@ -559,7 +569,7 @@ function PhotoOrPlaceholder({ photo, dark = false }) {
   )
 }
 
-// Stats, skills and certifications: right column in Classic, dark sidebar in Modern.
+// Stats, skills, certifications and achievements: the dark sidebar in Modern.
 function sideBlocks(r, sections, dark) {
   return {
     stats: sections.stats && r.stats.length > 0 && (
@@ -580,6 +590,19 @@ function sideBlocks(r, sections, dark) {
           <div key={i} className="mb-[0.5em]">
             <p className={`font-semibold ${dark ? 'text-white' : 'text-[#11141c]'}`}>{c.title}</p>
             <p className={`text-[0.9em] ${dark ? 'text-[#8d95aa]' : 'text-[#5a6072]'}`}>{[c.organization, month(c.startDate)].filter(Boolean).join(' · ')}</p>
+          </div>
+        ))}
+      </PaperSection>
+    ),
+    achievements: sections.achievements && r.achievements.length > 0 && (
+      <PaperSection title="Achievements" dark={dark}>
+        {r.achievements.map((a, i) => (
+          <div key={i} className="mb-[0.5em]">
+            <p className={`font-semibold ${dark ? 'text-white' : 'text-[#11141c]'}`}>{a.title}</p>
+            {(a.organization || a.startDate) && (
+              <p className={`text-[0.9em] ${dark ? 'text-[#8d95aa]' : 'text-[#5a6072]'}`}>{[a.organization, month(a.startDate)].filter(Boolean).join(' · ')}</p>
+            )}
+            {a.description && <p className="text-[0.9em]">{a.description}</p>}
           </div>
         ))}
       </PaperSection>

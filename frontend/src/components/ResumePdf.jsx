@@ -180,6 +180,17 @@ function sectionBlocks(r, on, dark) {
         ))}
       </Section>
     ),
+    achievements: on.achievements && r.achievements.length > 0 && (
+      <Section title="Achievements" dark={dark}>
+        {r.achievements.map((a, i) => (
+          <View key={i} style={{ marginBottom: 5 }} wrap={false}>
+            <Text style={[s.bold, ink]}>{a.title}</Text>
+            {(a.organization || a.startDate) && <Text style={[mute, s.small]}>{[a.organization, month(a.startDate)].filter(Boolean).join(' · ')}</Text>}
+            {a.description && <Text style={s.small}>{a.description}</Text>}
+          </View>
+        ))}
+      </Section>
+    ),
   }
 }
 
@@ -288,6 +299,12 @@ function Classic({ r, on }) {
           {r.certs.map((c, i) => <Bullet key={i}>{c}</Bullet>)}
         </ClassicSection>
       )}
+      {on.achievements && r.achievements.length > 0 && (
+        <ClassicSection title="Achievements">
+          {/* "\n" puts the description on its own line inside the same bullet */}
+          {r.achievements.map((a, i) => <Bullet key={i}>{a.description ? `${a.line}\n${a.description}` : a.line}</Bullet>)}
+        </ClassicSection>
+      )}
     </Page>
   )
 }
@@ -344,6 +361,7 @@ function Modern({ r, on }) {
         {side.stats}
         {side.skills}
         {side.certifications}
+        {side.achievements}
       </View>
       <View style={{ flex: 1, paddingHorizontal: 28, paddingTop: 24, paddingBottom: 30 }}>
         {main.summary}

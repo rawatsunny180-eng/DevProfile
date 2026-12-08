@@ -39,6 +39,7 @@ export const SECTIONS = [
   ['stats', 'Coding stats'],
   ['skills', 'Skills'],
   ['certifications', 'Certifications'],
+  ['achievements', 'Achievements'],
 ]
 export const ALL_SECTIONS_ON = Object.fromEntries(SECTIONS.map(([k]) => [k, true]))
 
@@ -75,6 +76,8 @@ export function buildResume(data, level = 0) {
     experience: byType('EXPERIENCE').slice(0, L.experience).map(withText),
     education: byType('EDUCATION').slice(0, L.education).map(withText),
     certs: byType('CERTIFICATION').slice(0, L.certs),
+    // Achievements: date is kept in startDate (month and year only).
+    achievements: byType('ACHIEVEMENT').slice(0, L.achievements).map((it) => ({ ...it, description: short(it.description?.trim()) || null })),
     // GitHub descriptions are cleaned (no emojis or links) before shortening.
     projects: (platforms.github?.projects || []).slice(0, L.projects).map((p) => ({ ...p, description: short(cleanText(p.description)) || null })),
     // Skills: LinkedIn skills first, then languages from GitHub, without duplicates.
@@ -119,22 +122,22 @@ export const shorten = (s, sentences, chars) => {
 
 // Fit levels (used by Classic and Modern): level 0 shows everything in full. Each next level is used only when the page
 // still overflows, and shortens text (by sentences) and lists a bit more.
-// sent/chars = per text block, bullets = per job, others = how many entries.
+// sent/chars = per text block, bullets = per job, others = how many entries (achievements shrink like certs).
 export const CLASSIC_LEVELS = [
-  { sent: Infinity, chars: Infinity, bullets: Infinity, experience: 4, education: 3, projects: 3, certs: 4, skills: 16 },
-  { sent: 3, chars: 300, bullets: 5, experience: 4, education: 3, projects: 3, certs: 4, skills: 16 },
-  { sent: 2, chars: 200, bullets: 4, experience: 4, education: 3, projects: 3, certs: 4, skills: 16 },
-  { sent: 1, chars: 160, bullets: 3, experience: 3, education: 3, projects: 2, certs: 3, skills: 14 },
-  { sent: 1, chars: 120, bullets: 2, experience: 3, education: 2, projects: 2, certs: 3, skills: 12 },
-  { sent: 1, chars: 90, bullets: 2, experience: 2, education: 2, projects: 2, certs: 2, skills: 10 },
+  { sent: Infinity, chars: Infinity, bullets: Infinity, experience: 4, education: 3, projects: 3, certs: 4, achievements: 4, skills: 16 },
+  { sent: 3, chars: 300, bullets: 5, experience: 4, education: 3, projects: 3, certs: 4, achievements: 4, skills: 16 },
+  { sent: 2, chars: 200, bullets: 4, experience: 4, education: 3, projects: 3, certs: 4, achievements: 4, skills: 16 },
+  { sent: 1, chars: 160, bullets: 3, experience: 3, education: 3, projects: 2, certs: 3, achievements: 3, skills: 14 },
+  { sent: 1, chars: 120, bullets: 2, experience: 3, education: 2, projects: 2, certs: 3, achievements: 3, skills: 12 },
+  { sent: 1, chars: 90, bullets: 2, experience: 2, education: 2, projects: 2, certs: 2, achievements: 2, skills: 10 },
 ]
 
 // Modern uses the same levels plus two last ones of its own: its narrow sidebar holds the skills,
-// stats and certifications, so with very long lists it needs fewer entries.
+// stats, certifications and achievements, so with very long lists it needs fewer entries.
 export const MODERN_LEVELS = [
   ...CLASSIC_LEVELS,
-  { sent: 1, chars: 80, bullets: 1, experience: 2, education: 2, projects: 2, certs: 2, skills: 8 },
-  { sent: 1, chars: 70, bullets: 1, experience: 2, education: 1, projects: 1, certs: 1, skills: 6 },
+  { sent: 1, chars: 80, bullets: 1, experience: 2, education: 2, projects: 2, certs: 2, achievements: 2, skills: 8 },
+  { sent: 1, chars: 70, bullets: 1, experience: 2, education: 1, projects: 1, certs: 1, achievements: 1, skills: 6 },
 ]
 
 // "8.2" -> "CGPA: 8.2". Anything else ("86%", "CGPA 8.2") is shown as typed.
@@ -187,5 +190,10 @@ export function buildClassic(data, level = 0) {
       return `${PLATFORM_NAMES[id] || id} (@${p.username})${rows ? ` – ${rows}` : ''}`
     }),
     certs: byType('CERTIFICATION').slice(0, L.certs).map((c) => [c.title, c.organization].filter(Boolean).join(' – ')),
+    // One bullet each: "Title – Organization · Mon YYYY", with the description (if any) below it.
+    achievements: byType('ACHIEVEMENT').slice(0, L.achievements).map((it) => ({
+      line: [it.title, [it.organization, month(it.startDate)].filter(Boolean).join(' · ')].filter(Boolean).join(' – '),
+      description: short(it.description?.trim()) || null,
+    })),
   }
 }
