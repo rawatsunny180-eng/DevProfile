@@ -40,6 +40,7 @@ export const SECTIONS = [
   ['skills', 'Skills'],
   ['certifications', 'Certifications'],
   ['achievements', 'Achievements'],
+  ['additional', 'Additional information'],
 ]
 export const ALL_SECTIONS_ON = Object.fromEntries(SECTIONS.map(([k]) => [k, true]))
 
@@ -50,6 +51,19 @@ const statRows = (id, p) => {
     ? [['Contributions', p.totalContributions], ['Longest streak', p.longestStreak != null && `${p.longestStreak} days`], ['Active days', p.activeDays]]
     : [['Solved', c?.solvedCount], ['Rating', c?.rating > 0 && `${c.rating}${c.maxRating > c.rating ? ` (max ${c.maxRating})` : ''}`], ['Rank', c?.rank]]
   return rows.filter(([, v]) => v != null && v !== false && v !== '')
+}
+
+// "Additional Information" lines as [label, text]; an empty field is left out (guests have none).
+// At tighter fit levels a long list is cut at the last comma that fits, e.g. at 20 chars
+// "English (Fluent), Hindi (Fluent)" -> "English (Fluent)". A list with no comma that fits is cut by shorten().
+const additional = (data, chars) =>
+  [['Languages', data.languages], ['Interests', data.interests]]
+    .map(([label, v]) => [label, cutList(v?.trim(), chars)])
+    .filter(([, v]) => v)
+const cutList = (s, chars) => {
+  if (!s || s.length <= chars) return s
+  const cut = s.lastIndexOf(',', chars)
+  return cut > 0 ? s.slice(0, cut).trim() : shorten(s, 1, chars)
 }
 
 // Everything the Modern template shows, at one fit level (MODERN_LEVELS below). Level 0 = full text.
@@ -83,6 +97,7 @@ export function buildResume(data, level = 0) {
     // Skills: LinkedIn skills first, then languages from GitHub, without duplicates.
     skills: [...new Set([...byType('SKILL').map((s) => s.title), ...Object.values(platforms).flatMap((p) => p.topLanguages || [])])].slice(0, L.skills),
     stats: Object.entries(platforms).map(([id, p]) => ({ id, label: PLATFORM_NAMES[id] || id, username: p.username, rows: statRows(id, p) })),
+    additional: additional(data, L.chars),
   }
 }
 
@@ -195,5 +210,6 @@ export function buildClassic(data, level = 0) {
       line: [it.title, [it.organization, month(it.startDate)].filter(Boolean).join(' · ')].filter(Boolean).join(' – '),
       description: short(it.description?.trim()) || null,
     })),
+    additional: additional(data, L.chars),
   }
 }

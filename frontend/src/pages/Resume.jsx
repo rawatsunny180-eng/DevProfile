@@ -392,6 +392,13 @@ function Paper({ data, sections }) {
         <EducationTable items={r.education} />
       </PaperSection>
     ),
+    additional: sections.additional && r.additional.length > 0 && (
+      <PaperSection title="Additional information">
+        {r.additional.map(([label, text]) => (
+          <p key={label} className="text-[#3d4252]"><b className="font-semibold text-[#11141c]">{label}:</b> {text}</p>
+        ))}
+      </PaperSection>
+    ),
   }
 
   return (
@@ -424,6 +431,7 @@ function Paper({ data, sections }) {
             {main.experience}
             {main.projects}
             {main.education}
+            {main.additional}
           </div>
         </div>
       </article>
@@ -551,6 +559,11 @@ function ClassicPaper({ data, sections }) {
                   <li key={i}>{a.line}{a.description && <span className="block">{a.description}</span>}</li>
                 ))}
               </ul>
+            </Section>
+          )}
+          {sections.additional && r.additional.length > 0 && (
+            <Section title="Additional Information">
+              {r.additional.map(([label, text]) => <p key={label}><b>{label}:</b> {text}</p>)}
             </Section>
           )}
         </div>

@@ -28,7 +28,7 @@ const ICONS = {
 }
 
 // The usernames are not here: they are typed in the "Coding accounts" card at the top of Home.
-const EMPTY_PROFILE = { headline: '', summary: '', phone: '', location: '' }
+const EMPTY_PROFILE = { headline: '', summary: '', phone: '', location: '', languages: '', interests: '' }
 
 // Labels for the three timeline sections. "org" is the label for the organization field.
 const TIMELINES = [
@@ -213,6 +213,9 @@ export default function ProfileSections({ names }) {
                 <Textarea label="Summary" className="sm:col-span-2" value={profile.summary} onChange={set('summary')} maxLength={5000} placeholder="Two or three lines about what you build and what you are looking for." />
                 <Input label="Phone" value={profile.phone} onChange={set('phone')} maxLength={50} placeholder="+91 98765 43210" />
                 <Input label="Location" value={profile.location} onChange={set('location')} maxLength={255} placeholder="Bengaluru, India" />
+                {/* Shown on the resume under "Additional Information". Both optional. */}
+                <Input label="Languages" value={profile.languages} onChange={set('languages')} maxLength={200} placeholder="English (Fluent), Hindi (Fluent)" />
+                <Input label="Interests" value={profile.interests} onChange={set('interests')} maxLength={200} placeholder="Drawing, Football" />
               </div>
               <div className="mt-5 flex justify-end">
                 <Button type="submit" disabled={savingProfile}>{savingProfile ? 'Saving…' : 'Save profile'}</Button>

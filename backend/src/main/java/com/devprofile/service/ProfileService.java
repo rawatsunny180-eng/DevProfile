@@ -35,6 +35,8 @@ public class ProfileService {
         p.setGithubUsername(dto.githubUsername());
         p.setLeetcodeUsername(dto.leetcodeUsername());
         p.setCodeforcesHandle(dto.codeforcesHandle());
+        p.setLanguages(dto.languages());
+        p.setInterests(dto.interests());
         // No save() needed: inside @Transactional, changes to a loaded entity are written at commit.
         return ProfileDto.from(p);
     }

@@ -144,6 +144,13 @@ function sectionBlocks(r, on, dark) {
         <EducationTable items={r.education} />
       </Section>
     ),
+    additional: on.additional && r.additional.length > 0 && (
+      <Section title="Additional information">
+        {r.additional.map(([label, text]) => (
+          <Text key={label}><Text style={s.bold}>{label}:</Text> {text}</Text>
+        ))}
+      </Section>
+    ),
     stats: on.stats && r.stats.length > 0 && (
       <Section title="Coding stats" dark={dark}>
         {r.stats.map((st) => (
@@ -305,6 +312,11 @@ function Classic({ r, on }) {
           {r.achievements.map((a, i) => <Bullet key={i}>{a.description ? `${a.line}\n${a.description}` : a.line}</Bullet>)}
         </ClassicSection>
       )}
+      {on.additional && r.additional.length > 0 && (
+        <ClassicSection title="Additional Information">
+          {r.additional.map(([label, text]) => <Text key={label}><Text style={a.bold}>{label}:</Text> {text}</Text>)}
+        </ClassicSection>
+      )}
     </Page>
   )
 }
@@ -369,6 +381,7 @@ function Modern({ r, on }) {
         {main.experience}
         {main.projects}
         {main.education}
+        {main.additional}
       </View>
     </Page>
   )

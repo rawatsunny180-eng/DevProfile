@@ -98,6 +98,8 @@ public class ResumeAssemblyService {
                 profile != null ? profile.getSummary() : null,
                 profile != null ? profile.getPhone() : null,
                 profile != null ? profile.getLocation() : null,
+                profile != null ? profile.getLanguages() : null,
+                profile != null ? profile.getInterests() : null,
                 platforms, errors, bullets(platforms), items);
 
         // Only signed-in users get a SavedResume. Guests: nothing is written to the database.

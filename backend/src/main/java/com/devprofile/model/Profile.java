@@ -26,6 +26,12 @@ public class Profile {
     private String leetcodeUsername;
     private String codeforcesHandle;
 
+    // "Additional Information" on the resume, e.g. "English (Fluent), Hindi (Fluent)" and "Drawing, Football".
+    @Column(length = 200)
+    private String languages;
+    @Column(length = 200)
+    private String interests;
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public AppUser getUser() { return user; }
@@ -42,6 +48,10 @@ public class Profile {
     public void setGithubUsername(String githubUsername) { this.githubUsername = githubUsername; }
     public String getLeetcodeUsername() { return leetcodeUsername; }
     public void setLeetcodeUsername(String leetcodeUsername) { this.leetcodeUsername = leetcodeUsername; }
+    public String getLanguages() { return languages; }
+    public void setLanguages(String languages) { this.languages = languages; }
+    public String getInterests() { return interests; }
+    public void setInterests(String interests) { this.interests = interests; }
     public String getCodeforcesHandle() { return codeforcesHandle; }
     public void setCodeforcesHandle(String codeforcesHandle) { this.codeforcesHandle = codeforcesHandle; }
 }

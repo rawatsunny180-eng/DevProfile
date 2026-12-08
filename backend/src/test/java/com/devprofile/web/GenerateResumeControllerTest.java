@@ -34,7 +34,7 @@ class GenerateResumeControllerTest {
 
     @Test
     void returnsTheGeneratedResume() throws Exception {
-        ResumeData data = new ResumeData(null, null, null, null, null, null, null, Map.of(),
+        ResumeData data = new ResumeData(null, null, null, null, null, null, null, null, null, Map.of(),
                 Map.of("github", "GitHub user not found"), List.of("Solved 50+ problems on Codeforces"), List.of());
         when(assembly.generate(any(), isNull())).thenReturn(data);
 
