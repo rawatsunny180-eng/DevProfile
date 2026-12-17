@@ -1,3 +1,4 @@
+Copyright (c) 2026 Sunny Rawat. All rights reserved.
 # DevProfile
 
 A web app that gathers your coding activity from GitHub, LeetCode and Codeforces, adds your LinkedIn
@@ -121,3 +122,9 @@ _Screenshots coming soon. Add images to `docs/screenshots/` and link them here._
   screen can sign in.
 - **The profile headline and summary don't show on the resume yet.** You can edit them in the profile
   editor, but generated resumes don't include them.
+## License
+
+Copyright (c) 2026 Sunny Rawat. All rights reserved.
+
+This code is shared for viewing only. You may not copy, modify, deploy or use it
+commercially without my written permission.
