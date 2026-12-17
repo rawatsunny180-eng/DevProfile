@@ -156,7 +156,14 @@ export const MODERN_LEVELS = [
 ]
 
 // "8.2" -> "CGPA: 8.2". Anything else ("86%", "CGPA 8.2") is shown as typed.
-const gradeText = (g) => (/^\d+(\.\d+)?$/.test(g?.trim() || '') && Number(g) <= 10 ? `CGPA: ${g.trim()}` : g)
+// Classic education date: an end date still in the future means the degree is ongoing,
+// e.g. "2027-01-01" -> "Jan 2027 (pursuing)". A past end date shows only its year, e.g. "2023".
+// "YYYY-MM-DD" strings compare correctly as plain text, so no Date parsing is needed.
+const eduDate = (it) => {
+  const today = new Date().toISOString().slice(0, 10)
+  if (it.endDate && it.endDate > today) return `${month(it.endDate)} (pursuing)`
+  return (it.endDate || it.startDate)?.slice(0, 4) || ''
+}
 
 // Everything the Classic template shows, at one fit level. Both the preview and the PDF use this.
 export function buildClassic(data, level = 0) {
@@ -181,10 +188,10 @@ export function buildClassic(data, level = 0) {
     summary: shorten(data.summary?.trim(), L.sent + 1, L.chars * 1.5) || null,
     education: byType('EDUCATION').slice(0, L.education).map((it) => {
       const same = it.title?.trim().toLowerCase() === it.organization?.trim().toLowerCase()
+      // One line: bold degree, then "School | Date | Grade" with empty parts skipped. Grade is shown as typed.
       return {
         degree: it.title || it.organization,
-        year: (it.endDate || it.startDate)?.slice(0, 4) || '',
-        line: [same ? null : it.organization, gradeText(it.grade)].filter(Boolean).join(' | '),
+        rest: [same ? null : it.organization, eduDate(it), it.grade?.trim()].filter(Boolean).join(' | '),
       }
     }),
     skills: [...new Set([...byType('SKILL').map((s) => s.title), ...Object.values(platforms).flatMap((p) => p.topLanguages || [])])].slice(0, L.skills),

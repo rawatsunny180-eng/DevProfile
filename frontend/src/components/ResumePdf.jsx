@@ -255,11 +255,8 @@ function Classic({ r, on }) {
         <ClassicSection title="Education">
           {r.education.map((e, i) => (
             <View key={i} style={a.entry} wrap={false}>
-              <View style={a.rowBetween}>
-                <Text style={[a.bold, { flex: 1, paddingRight: 8 }]}>{e.degree}</Text>
-                <Text>{e.year}</Text>
-              </View>
-              {e.line && <Text>{e.line}</Text>}
+              {/* Nested Text keeps the bold degree and the rest on one wrapping line. */}
+              <Text><Text style={a.bold}>{e.degree}</Text>{e.rest && ` | ${e.rest}`}</Text>
             </View>
           ))}
         </ClassicSection>

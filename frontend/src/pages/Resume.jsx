@@ -516,10 +516,7 @@ function ClassicPaper({ data, sections }) {
           {sections.education && r.education.length > 0 && (
             <Section title="Education">
               {r.education.map((e, i) => (
-                <div key={i} className="mb-[0.4em]">
-                  <p className="flex justify-between gap-[1em]"><b className="min-w-0">{e.degree}</b><span className="shrink-0">{e.year}</span></p>
-                  {e.line && <p>{e.line}</p>}
-                </div>
+                <p key={i} className="mb-[0.4em]"><b>{e.degree}</b>{e.rest && ` | ${e.rest}`}</p>
               ))}
             </Section>
           )}
